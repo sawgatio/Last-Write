@@ -55,9 +55,9 @@ async function runNaiveBenchmark(){
         }
     });
 
-    console.log(`      Initial Stock:  ${INITIAL_STOCK} units`);
-    console.log(`      Initial Wallet: ₹${INITIAL_WALLET}`);
-    console.log(`      Firing Burst:   ${CONCURRENT_REQUESTS} concurrent requests of ${QUANTITY_PER_REQ} unit each\n`);
+    console.log(`Initial Stock:  ${INITIAL_STOCK} units`);
+    console.log(`Initial Wallet: ₹${INITIAL_WALLET}`);
+    console.log(`Firing Burst:   ${CONCURRENT_REQUESTS} concurrent requests of ${QUANTITY_PER_REQ} unit each\n`);
 
     const startTime = performance.now();
 

@@ -1,10 +1,61 @@
+generator client {
+  provider = "prisma-client-js"
+}
 
 datasource db {
   provider = "postgresql"
 }
 
-generator client {
-  provider = "prisma-client-js"
+model User {
+  id            Int                 @id @default(autoincrement())
+  email         String              @unique
+  firstName     String
+  lastName      String
+  walletBalance Int
+  createdAt     DateTime            @default(now())
+  orders        Order[]
+  transactions  WalletTransaction[]
+}
+
+model Product {
+  id          String   @id @default(uuid())
+  name        String
+  description String?
+  price       Int
+  quantity    Int
+  createdAt   DateTime @default(now())
+  orders      Order[]
+}
+
+model Order {
+  id           Int                 @id @default(autoincrement())
+  userId       Int
+  productId    String
+  quantity     Int
+  totalAmount  Int
+  status       OrderStatus         @default(PENDING)
+  createdAt    DateTime            @default(now())
+  product      Product             @relation(fields: [productId], references: [id])
+  user         User                @relation(fields: [userId], references: [id])
+  transactions WalletTransaction[]
+
+  @@index([userId])
+  @@index([productId])
+}
+
+model WalletTransaction {
+  id           Int             @id @default(autoincrement())
+  userId       Int
+  orderId      Int?
+  amount       Int
+  balanceAfter Int
+  type         TransactionType
+  createdAt    DateTime        @default(now())
+  order        Order?          @relation(fields: [orderId], references: [id])
+  user         User            @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([orderId])
 }
 
 enum OrderStatus {
@@ -17,63 +68,4 @@ enum OrderStatus {
 enum TransactionType {
   CREDIT
   DEBIT
-}
-
-model User {
-  id             Int                 @id @default(autoincrement())
-  email          String              @unique
-  firstName      String
-  lastName       String
-  walletBalance  Int                 // Stored in paisa (e.g. ₹10.00 = 1000)
-  createdAt      DateTime            @default(now())
-  
-  // Relations
-  orders         Order[]
-  transactions   WalletTransaction[]
-}
-
-model Product {
-  id          String   @id @default(uuid())
-  name        String
-  description String?
-  price       Int      // Stored in paisa (e.g. ₹800.50 = 80050)
-  quantity    Int      // Warehouse inventory count
-  createdAt   DateTime @default(now())
-
-  // Relations
-  orders      Order[]
-}
-
-model Order {
-  id           Int          @id @default(autoincrement())
-  userId       Int
-  productId    String
-  quantity     Int
-  totalAmount  Int          // Snapshot of price * quantity at moment of purchase
-  status       OrderStatus  @default(PENDING)
-  createdAt    DateTime     @default(now())
-
-  // Relations
-  user         User         @relation(fields: [userId], references: [id])
-  product      Product      @relation(fields: [productId], references: [id])
-  transactions WalletTransaction[]
-  @@index([userId])
-  @@index([productId])
-}
-
-model WalletTransaction {
-  id               Int             @id @default(autoincrement())
-  userId           Int
-  orderId          Int?
-  amount           Int             // Paisa moved in this event
-  balanceAfter     Int             // Audit snapshot of wallet after transaction
-  type             TransactionType
-  createdAt        DateTime        @default(now())
-
-  // Relations
-  user             User            @relation(fields: [userId], references: [id])
-  order            Order?          @relation(fields: [orderId], references: [id])
-
-  @@index([userId])
-  @@index([orderId])
 }
