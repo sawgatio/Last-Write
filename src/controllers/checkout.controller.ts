@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express';
 import { processNaiveCheckout } from '../services/naive-checkout.service.js';
 import { processAtomicCheckout } from '../services/atomic-checkout.service.js';
+import { orderQueue } from '../queues/order.queue.js';
 
 interface CheckoutRequestBody {
   userId: number;
@@ -54,6 +55,12 @@ export async function handleAtomicCheckout(req: Request, res: Response) {
     }
 
     const result = await processAtomicCheckout(input);
+    await orderQueue.add('order.completed', {
+    orderId: result.orderId,
+    userId: input.userId,
+    productId: input.productId,
+    totalAmount: result.orderId, // or pass totalAmount from service if returned
+});
     return res.status(201).json(result);
   } catch (error) {
     return res.status(400).json({

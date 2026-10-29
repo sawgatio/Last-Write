@@ -1,5 +1,6 @@
 import { prisma } from "./config/db.js";
 import app from "./app/app.js";
+import './workers/order.worker.js';
 import "dotenv/config";
 
 
