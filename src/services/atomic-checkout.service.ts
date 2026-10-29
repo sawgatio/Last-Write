@@ -1,74 +1,74 @@
 import { prisma } from "../config/db.js";
 
 export async function processAtomicCheckout(input: { userId: number; productId: string; quantity: number }) {
-    if(input.quantity <= 0 || !Number.isInteger(input.quantity)){
-            throw new Error("Quantity must be greater than zero");
-        }
-    return await prisma.$transaction(async (tx) => {
-        const products = await tx.$queryRaw<Array<{id: string; price: number; quantity: number}>>`SELECT id, price, quantity FROM "Product" WHERE id=${input.productId} FOR UPDATE`;
-        
-        const product = products[0];
+  if (input.quantity <= 0 || !Number.isInteger(input.quantity)) {
+    throw new Error("Quantity must be greater than zero");
+  }
 
-        if(!product || product.quantity < input.quantity){
-            throw new Error("Product not available in sufficient quantity");
-        }
+  return await prisma.$transaction(
+    async (tx) => {
+      // 1. Lock & check Product inventory
+      const products = await tx.$queryRaw<Array<{ id: string; price: number; quantity: number }>>`
+        SELECT id, price, quantity FROM "Product" WHERE id = ${input.productId} FOR UPDATE
+      `;
 
-        const totalAmount = product.price * input.quantity;
+      const product = products[0];
+      if (!product || product.quantity < input.quantity) {
+        throw new Error("Product not available in sufficient quantity");
+      }
 
-        const users = await tx.$queryRaw<Array<{id: number; walletBalance: number}>>`SELECT id, "walletBalance" FROM "User" WHERE id=${input.userId} FOR UPDATE`;
+      const totalAmount = product.price * input.quantity;
 
-        const user = users[0];
+      // 2. Atomic conditional wallet deduction (locks & updates User in a single round-trip)
+      const updatedUsers = await tx.$queryRaw<Array<{ walletBalance: number }>>`
+        UPDATE "User"
+        SET "walletBalance" = "walletBalance" - ${totalAmount}
+        WHERE id = ${input.userId} AND "walletBalance" >= ${totalAmount}
+        RETURNING "walletBalance"
+      `;
 
-        if(!user || user.walletBalance < totalAmount){
-            throw new Error("Insufficient balance");
-        }
+      const updatedUser = updatedUsers[0];
+      if (!updatedUser) {
+        throw new Error("Insufficient balance");
+      }
 
-        const updatedUser = await tx.user.update({
-        where:{
-            id:input.userId
+      // 3. Decrement Product inventory
+      await tx.product.update({
+        where: { id: input.productId },
+        data: {
+          quantity: {
+            decrement: input.quantity,
+          },
         },
-        data:{
-            walletBalance:{
-                decrement: totalAmount
-            }
-        }
-    })
+      });
 
-    await tx.product.update({
-        where:{
-            id:input.productId
+      // 4. Create Order receipt
+      const order = await tx.order.create({
+        data: {
+          userId: input.userId,
+          productId: input.productId,
+          quantity: input.quantity,
+          totalAmount: totalAmount,
+          status: "COMPLETED",
         },
-        data:{
-            quantity: {
-                decrement: input.quantity
-            }
-        }
-    })
+      });
 
-    const order = await tx.order.create({
-        data:{
-            userId:input.userId,
-            productId:input.productId,
-            quantity:input.quantity,
-            totalAmount:totalAmount,
-            status:"COMPLETED"
-        }
-    })
+      // 5. Append immutable ledger audit entry
+      await tx.walletTransaction.create({
+        data: {
+          userId: input.userId,
+          orderId: order.id,
+          amount: totalAmount,
+          type: "DEBIT",
+          balanceAfter: updatedUser.walletBalance,
+        },
+      });
 
-    await tx.walletTransaction.create({
-        data:{
-            userId:input.userId,
-            orderId:order.id,
-            amount:totalAmount,
-            type:"DEBIT",
-            balanceAfter:updatedUser.walletBalance
-        }
-    })
-    return {success:true, orderId:order.id}
-
+      return { success: true, orderId: order.id };
     },
-{
-    maxWait: 15000, // Maximum time to wait for acquiring locks (in milliseconds)
-    timeout: 30000, // Maximum time for the entire transaction to complete (in milliseconds)
-})
+    {
+      maxWait: 15000,
+      timeout: 30000,
+    }
+  );
 }
