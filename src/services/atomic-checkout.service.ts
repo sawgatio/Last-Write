@@ -1,11 +1,13 @@
 import { prisma } from "../config/db.js";
+import { orderQueue } from '../queues/order.queue.js';
+
 
 export async function processAtomicCheckout(input: { userId: number; productId: string; quantity: number }) {
   if (input.quantity <= 0 || !Number.isInteger(input.quantity)) {
     throw new Error("Quantity must be greater than zero");
   }
 
-  return await prisma.$transaction(
+  const result =  await prisma.$transaction(
     async (tx) => {
       // 1. Lock & check Product inventory
       const products = await tx.$queryRaw<Array<{ id: string; price: number; quantity: number }>>`
@@ -64,11 +66,19 @@ export async function processAtomicCheckout(input: { userId: number; productId: 
         },
       });
 
-      return { success: true, orderId: order.id };
+      return { success: true, orderId: order.id , totalAmount};
     },
     {
       maxWait: 15000,
       timeout: 30000,
     }
   );
+  await orderQueue.add('order.completed', {
+      orderId: result.orderId,
+      userId: input.userId,
+      productId: input.productId,
+      totalAmount: result.orderId, // or pass totalAmount from service if returned
+    });
+
+    return { success: true, orderId: result.orderId };
 }
