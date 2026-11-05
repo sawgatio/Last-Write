@@ -1,6 +1,8 @@
 allowBuilds:
+  '@google/genai': true
   '@prisma/engines': true
   esbuild: false
-  msgpackr-extract: set this to true or false
+  msgpackr-extract: false
   prisma: false
+  protobufjs: false
   workerd: false

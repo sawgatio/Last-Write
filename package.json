@@ -10,6 +10,7 @@
     "bench:atomic": "tsx scripts/bench-atomic.ts"
   },
   "dependencies": {
+    "@google/genai": "^2.32.0",
     "@prisma/adapter-pg": "^7.10.1",
     "bullmq": "^6.5.0",
     "dotenv": "^18.0.8",

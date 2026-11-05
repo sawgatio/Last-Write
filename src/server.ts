@@ -1,7 +1,7 @@
+import "dotenv/config";
 import { prisma } from "./config/db.js";
 import app from "./app/app.js";
 import './workers/order.worker.js';
-import "dotenv/config";
 
 
 const port = process.env.PORT || 3000;
