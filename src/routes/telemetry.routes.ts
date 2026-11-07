@@ -5,6 +5,6 @@ const router = Router();
 
 
 router.get("/stream",handleTelemetryStream);
-router.get("/reset",handleTelemetryReset);
+router.post("/reset",handleTelemetryReset);
 
 export default router;

@@ -58,7 +58,7 @@ export async function resetSystemState(){
             id:"test-product-id"
         },
         update:{
-            quantity:10,
+            quantity:5,
             price:100
         },
         create:{
@@ -67,6 +67,10 @@ export async function resetSystemState(){
             quantity:10,
             price:100
         }
-    })
+    });
+    await Promise.all([
+    orderQueue.clean(0, 1000, "completed"),
+    orderQueue.clean(0, 1000, "failed"),
+    ]);
     return {success: true}
 }
