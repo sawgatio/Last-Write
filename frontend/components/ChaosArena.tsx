@@ -1,5 +1,6 @@
 "use client"
 import { useState } from "react"
+import { API_BASE } from "@/config/api";
 
 export function ChaosArena(){
     const [logs,setLogs] = useState<string[]>([]);
@@ -12,8 +13,8 @@ export function ChaosArena(){
         const count = mode === "REPLAY" ? 5 : 10;
         const url = 
             mode === "NAIVE"
-                ? "http://localhost:3000/api/checkout/naive"
-                : "http://localhost:3000/api/checkout/atomic";
+                ? `${API_BASE}/api/checkout/naive`
+                : `${API_BASE}/api/checkout/atomic`;
         const sharedKey = crypto.randomUUID();
 
         try{

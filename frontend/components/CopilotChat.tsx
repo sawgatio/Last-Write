@@ -1,5 +1,6 @@
 "use client"
 import { useState } from "react"
+import { API_BASE } from "@/config/api";
 
 export interface CopilotResponse  {
     reply: string,
@@ -22,7 +23,7 @@ export default function CopilotChat(){
             setLoading(true);
             setError(null);
     
-            const res = await fetch("http://localhost:3000/api/ai/chat",{method:"POST",
+            const res = await fetch(`${API_BASE}/api/ai/chat`,{method:"POST",
                 headers:{"Content-Type":"application/json"},body:JSON.stringify({prompt,userId:2099})
             });
     

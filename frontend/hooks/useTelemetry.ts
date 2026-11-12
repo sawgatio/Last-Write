@@ -1,5 +1,6 @@
 "use client"
 import { useEffect, useState } from "react";
+import { API_BASE } from "@/config/api";
 
 
 export interface TelemetryData {
@@ -18,7 +19,7 @@ export function useTelemetry(){
     const [isConnected, setIsConnected ] = useState<boolean>(false);
 
     useEffect(()=>{
-        const eventSource = new EventSource("http://localhost:3000/api/telemetry/stream");
+        const eventSource = new EventSource(`${API_BASE}/api/telemetry/stream`);
         eventSource.onopen = () => (setIsConnected(true));
         eventSource.onmessage = (event) => (setData(JSON.parse(event.data)));
         eventSource.onerror = () => (setIsConnected(false));
