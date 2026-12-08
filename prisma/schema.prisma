@@ -6,15 +6,42 @@ datasource db {
   provider = "postgresql"
 }
 
+enum OrderStatus {
+  PENDING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+enum TransactionType {
+  CREDIT
+  DEBIT
+}
+enum ArenaStatus { 
+	IDLE
+	RUNNING 
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
 model User {
   id            Int                 @id @default(autoincrement())
-  email         String              @unique
-  firstName     String
-  lastName      String
-  walletBalance Int
+  email         String?              @unique
+  firstName     String?
+  lastName      String?
+  walletBalance Int					@default(0)
   createdAt     DateTime            @default(now())
   orders        Order[]
   transactions  WalletTransaction[]
+  clerkId       String?              @unique
+  role          Role                @default(USER)
+  isVirtual     Boolean             @default(false)
+  arena			Arena?
+  ownerId       Int?
+
 }
 
 model Product {
@@ -38,9 +65,14 @@ model Order {
   product      Product             @relation(fields: [productId], references: [id])
   user         User                @relation(fields: [userId], references: [id])
   transactions WalletTransaction[]
-
+  arenaId	   Int?
+  ownerId	   Int?
+  idempotencyKey	String?	
+  arena			Arena?		@relation(fields: [arenaId],references:[id])
   @@index([userId])
   @@index([productId])
+  @@index([ownerId, createdAt])
+
 }
 
 model WalletTransaction {
@@ -58,14 +90,15 @@ model WalletTransaction {
   @@index([orderId])
 }
 
-enum OrderStatus {
-  PENDING
-  COMPLETED
-  FAILED
-  CANCELLED
+model Arena {
+  id				Int						@id	@default(autoincrement())
+  ownerId			Int?					@unique
+  stock				Int						@default(10)
+  pricePaisa		Int						@default(10000)
+  virtualUsers		Int						@default(10)
+  status			ArenaStatus				@default(IDLE)
+  owner				User?					@relation(fields:[ownerId],references:[id])
+  orders			Order[]
 }
 
-enum TransactionType {
-  CREDIT
-  DEBIT
-}
+

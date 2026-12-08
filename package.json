@@ -7,9 +7,12 @@
     "test": "echo \"Error: no test specified\" && exit 1",
     "postinstall": "prisma skills sync || exit 0",
     "seed": "tsx src/seed.ts",
-    "bench:atomic": "tsx scripts/bench-atomic.ts"
+    "bench:atomic": "tsx scripts/bench-atomic.ts",
+    "dev": "tsx --watch src/server.ts",
+    "start": "tsx src/server.ts"
   },
   "dependencies": {
+    "@clerk/express": "^2.1.103",
     "@google/genai": "^2.32.0",
     "@prisma/adapter-pg": "^7.10.1",
     "bullmq": "^6.5.0",

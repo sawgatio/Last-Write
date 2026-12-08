@@ -13,13 +13,12 @@ export interface TelemetryData {
         failed:number
     }
 }
-
 export function useTelemetry(){
     const [data, setData] = useState<TelemetryData | null>(null);
     const [isConnected, setIsConnected ] = useState<boolean>(false);
 
     useEffect(()=>{
-        const eventSource = new EventSource(`${API_BASE}/api/telemetry/stream`);
+        const eventSource = new EventSource("/api/telemetry/stream");
         eventSource.onopen = () => (setIsConnected(true));
         eventSource.onmessage = (event) => (setData(JSON.parse(event.data)));
         eventSource.onerror = () => (setIsConnected(false));
