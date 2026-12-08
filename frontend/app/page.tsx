@@ -4,6 +4,7 @@ import { useTelemetry } from "../hooks/useTelemetry";
 import { TelemetryBar } from "../components/TelemetryBar";
 import { ChaosArena } from "@/components/ChaosArena";
 import CopilotChat from "@/components/CopilotChat";
+import { MyOrders } from "@/components/MyOrders";
 
 export default function HomePage() {
   const { data, isConnected } = useTelemetry();
@@ -17,6 +18,7 @@ export default function HomePage() {
           SSE Stream Status: {isConnected ? "ONLINE" : "OFFLINE"}
         </p>
         <ChaosArena />
+        <MyOrders />
         <CopilotChat />
       </main>
     </div>

@@ -5,6 +5,7 @@ import arenaRoutes from "../routes/arena.routes.js";
 import telemetryRoutes  from "../routes/telemetry.routes.js";
 import aiRoutes from "../routes/ai.routes.js"
 import { clerkMiddleware } from "@clerk/express";
+import orderRoutes from "../routes/order.routes.js";
 import cors from "cors";
 
 
@@ -22,6 +23,7 @@ app.use("/api/checkout", requireUser,checkoutRoutes);
 app.use("/api/telemetry",requireUser,telemetryRoutes);
 app.use("/api/ai",requireUser,aiRoutes);
 app.use("/api/arena",requireUser,arenaRoutes);
+app.use("/api/orders", requireUser, orderRoutes);
 
 app.get("/api/auth/me",requireUser,(req:Request,res:Response) =>{
     return res.status(200).json({success:true, user:req.user});

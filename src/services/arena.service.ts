@@ -54,7 +54,7 @@ export async function updateArenaConfig(ownerId:number,input:ArenaConfigInput){
     return prisma.$transaction(
         async(tx) =>{
             const rows = await tx.$queryRaw<Array<{id:number; status:string}>>`
-            SELECT id,status FROM "ARENA" WHERE "ownerId" = ${ownerId} FOR UPDATE
+            SELECT id,status FROM "Arena" WHERE "ownerId" = ${ownerId} FOR UPDATE
             `;
             const arena = rows[0];
 

@@ -1,64 +1,76 @@
-import type { Request, Response } from 'express';
-import { processNaiveCheckout } from '../services/naive-checkout.service.js';
-import { processAtomicCheckout } from '../services/atomic-checkout.service.js';
+import type { Request, Response } from "express";
+import { processNaiveCheckout } from "../services/naive-checkout.service.js";
+import { processAtomicCheckout } from "../services/atomic-checkout.service.js";
 
-interface CheckoutRequestBody {
-  userId: number;
-  productId: string;
-  quantity: number;
+function parseQuantity(body: any): number | null {
+  const parsed = Number(body?.quantity ?? 1);
+  if (!Number.isInteger(parsed) || parsed <= 0) return null;
+  return parsed;
 }
 
-function parseAndValidateCheckoutInput(body: any): CheckoutRequestBody | null {
-  const { userId, productId, quantity } = body;
+function formatCheckoutError(error: unknown): string {
+  const msg = error instanceof Error ? error.message : "Unknown error";
 
-  const parsedUserId = Number(userId);
-  const parsedQuantity = Number(quantity);
-
-  if (
-    !Number.isInteger(parsedUserId) || parsedUserId <= 0 ||
-    typeof productId !== 'string' || productId.trim() === '' ||
-    !Number.isInteger(parsedQuantity) || parsedQuantity <= 0
-  ) {
-    return null;
+  if (msg.includes("arena_stock_non_negative")) {
+    return "Race condition caught by DB: Stock cannot go negative";
   }
-
-  return {
-    userId: parsedUserId,
-    productId: productId.trim(),
-    quantity: parsedQuantity,
-  };
+  if (msg.includes("user_wallet_non_negative")) {
+    return "Race condition caught by DB: Wallet balance cannot go negative";
+  }
+  if (msg.includes("Invalid `prisma.")) {
+    return "Database transaction conflict";
+  }
+  return msg;
 }
 
 export async function handleNaiveCheckout(req: Request, res: Response) {
   try {
-    const input = parseAndValidateCheckoutInput(req.body);
-    if (!input) {
-      return res.status(400).json({ success: false, error: 'Invalid input' });
+    const quantity = parseQuantity(req.body);
+    if (!quantity) {
+      return res.status(400).json({ success: false, error: "Invalid input" });
     }
 
-    const result = await processNaiveCheckout(input);
+    const productId =
+      typeof req.body?.productId === "string" && req.body.productId.trim()
+        ? req.body.productId.trim()
+        : "test-product-id";
+
+   const result = await processNaiveCheckout({
+  ownerId: req.user!.id,
+  productId,
+  quantity,
+});
     return res.status(201).json(result);
   } catch (error) {
     return res.status(400).json({
       success: false,
-      error: error instanceof Error ? error.message : 'Unknown error',
+      error: formatCheckoutError(error)
     });
   }
 }
 
 export async function handleAtomicCheckout(req: Request, res: Response) {
   try {
-    const input = parseAndValidateCheckoutInput(req.body);
-    if (!input) {
-      return res.status(400).json({ success: false, error: 'Invalid input' });
+    const quantity = parseQuantity(req.body);
+    if (!quantity) {
+      return res.status(400).json({ success: false, error: "Invalid input" });
     }
 
-    const result = await processAtomicCheckout(input);
+    const productId =
+      typeof req.body?.productId === "string" && req.body.productId.trim()
+        ? req.body.productId.trim()
+        : "test-product-id";
+
+    const result = await processAtomicCheckout({
+      ownerId: req.user!.id,
+      productId,
+      quantity,
+    });
     return res.status(201).json(result);
   } catch (error) {
     return res.status(400).json({
       success: false,
-      error: error instanceof Error ? error.message : 'Unknown error',
+      error: formatCheckoutError(error),
     });
   }
 }

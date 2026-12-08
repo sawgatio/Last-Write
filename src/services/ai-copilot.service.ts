@@ -8,50 +8,43 @@ const ai = new GoogleGenAI({
   apiKey: process.env.GEMINI_API_KEY!,
 });
 
-export async function diagnoseOrderState(input: {userId:number, orderId?:number}){
-    const [user, orders, transaction] = await Promise.all([
-        prisma.user.findUnique({
-            where: {id: input.userId},
-        }),
-        prisma.order.findMany({
-            where: {
-                userId: input.userId,
-                ...(input.orderId ? { id: input.orderId } : {}),
-            },
-        orderBy: {createdAt: "desc"},
-        take:5,
-        }),
-        prisma.walletTransaction.findMany({
-            where: {userId: input.userId},
-            orderBy:{createdAt:"desc"},
-            take:5,
-        }),
-    ]);
+export async function diagnoseOrderState(input: { ownerId: number; orderId?: number }) {
+  const [arena, walletAgg, orders] = await Promise.all([
+    prisma.arena.findUnique({ where: { ownerId: input.ownerId } }),
+    prisma.user.aggregate({
+      where: { ownerId: input.ownerId, isVirtual: true },
+      _sum: { walletBalance: true },
+    }),
+    prisma.order.findMany({
+      where: {
+        ownerId: input.ownerId,
+        ...(input.orderId ? { id: input.orderId } : {}),
+      },
+      orderBy: { createdAt: "desc" },
+      take: 5,
+    }),
+  ]);
 
-    return {
-        userExists:Boolean(user),
-        walletBalance: user?.walletBalance ?? 0,
-        orders,
-        transaction,
-    }
-
+  return {
+    stock: arena?.stock ?? 0,
+    pricePaisa: arena?.pricePaisa ?? 0,
+    walletBalancePaisa: walletAgg._sum.walletBalance ?? 0,
+    orders,
+  };
 }
 
-export async function executeAtomicRefund(input: {orderId:number,userId:number}){
-    if(!Number.isInteger(input.userId)){
-        throw new Error ("userId is required to process a refund");
+export async function executeAtomicRefund(input: {orderId:number,ownerId:number}){
+    if(!Number.isInteger(input.ownerId)){
+        throw new Error ("ownerId is required to process a refund");
     }
     const output = await prisma.$transaction(
         async (tx) =>{
-            const orders = await tx.$queryRaw<Array<{id:number,userId:number,productId:string,quantity:number,totalAmount:number,status:string}>>`
-                Select id,"userId","productId",quantity,"totalAmount",status FROM "Order" WHERE id=${input.orderId} FOR UPDATE`;
+            const orders = await tx.$queryRaw<Array<{id:number,userId:number,arenaId:number|null,quantity:number,totalAmount:number,status:string}>>`
+                Select id,"userId","arenaId",quantity,"totalAmount",status FROM "Order" WHERE id=${input.orderId} AND "ownerId" = ${input.ownerId} FOR UPDATE`;
 
                 const order = orders[0];
                 if(!order){
                     throw new Error("Order not found");
-                }
-                if(order.userId !== input.userId){
-                    throw new Error ("Order not found")
                 }
                 if(order.status === "CANCELLED"){
                     throw new Error("Order is already refunded/cancelled");
@@ -67,17 +60,18 @@ export async function executeAtomicRefund(input: {orderId:number,userId:number})
                             status:"CANCELLED"
                         }
                     });
-                    
-                    await tx.product.update({
-                        where:{
-                            id:order.productId
-                        },
-                        data:{
-                            quantity:{
-                                increment:order.quantity
+                    if(order.arenaId){
+                        await tx.arena.update({
+                            where:{
+                                id:order.arenaId
+                            },
+                            data:{
+                                stock:{
+                                    increment:order.quantity
+                                }
                             }
-                        }
-                    })
+                        })
+                    }
                     const updatedUser = await tx.user.update({
                         where:{
                             id: order.userId
@@ -120,9 +114,16 @@ export function estimateTokens(text:string):number{
 export function getPromptCacheKey(prompt: string): string | null{
 
     const normalized = prompt.trim().toLowerCase();
-    if(normalized.includes("user") || normalized.includes("order") || normalized.includes("refund")){
-        return null;
-    }
+    if (
+  normalized.includes("user") ||
+  normalized.includes("order") ||
+  normalized.includes("refund") ||
+  normalized.includes("balance") ||
+  normalized.includes("wallet") ||
+  normalized.includes("stock")
+) {
+  return null;
+}
 
     const hash = crypto.createHash("sha256").update(normalized).digest("hex");
     return `ai:cache:${hash}`
@@ -135,10 +136,9 @@ const copilotTools:FunctionDeclaration[] = [
         parameters:{
             type:Type.OBJECT,
             properties:{
-                userId:{type: Type.INTEGER, description:"The user ID"},
                 orderId:{type: Type.INTEGER, description:"Optional order ID"},
             },
-            required:["userId"],
+            required:[],
         }
     },
     {
@@ -174,7 +174,7 @@ async function generateWithFallback(params: {contents: string | Content[]; tools
 
 }
 
-export async function runCopilotChat(input: {prompt: string; userId?:number}){
+export async function runCopilotChat(input: {prompt: string; ownerId:number}){
     const estimatedInputTokens =  estimateTokens(input.prompt);
     const cacheKey = getPromptCacheKey(input.prompt);
     if(cacheKey){
@@ -183,10 +183,9 @@ export async function runCopilotChat(input: {prompt: string; userId?:number}){
         return {reply: cachedReply, cacheHit: true,estimatedInputTokens};
        }
     }
-    const userId = Number(input.userId ?? 2099);
 
     const contents:Content[] = [
-        {role: "user",parts:[{text: `User (default userId=${userId}) says:${input.prompt}`}]}
+        {role: "user",parts:[{text: `User says:${input.prompt}`}]}
     ];
     const tools: Tool[] = [{ functionDeclarations: copilotTools }];
 
@@ -204,14 +203,14 @@ export async function runCopilotChat(input: {prompt: string; userId?:number}){
             if(call.name === "diagnoseOrderState"){
                 const args = call.args as { orderId?: number};
                 toolResult = await diagnoseOrderState({
-                    userId, 
+                    ownerId: input.ownerId, 
                     ...(args.orderId ? {orderId: Number(args.orderId)} : {}),
                 });
             }else if(call.name === "executeAtomicRefund"){
                 const args = call.args as { orderId: number};
                 toolResult = await executeAtomicRefund({
                     orderId: Number(args.orderId),
-                    userId, 
+                    ownerId: input.ownerId, 
                 });
             }else{
                 toolResult = {error: `Unknown tool: ${call.name}`};

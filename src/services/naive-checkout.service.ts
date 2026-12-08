@@ -1,75 +1,69 @@
-import {prisma} from "../config/db.js";
+import { prisma } from "../config/db.js";
+import { getOrCreateUserArena } from "./arena.service.js";
 
+export async function processNaiveCheckout(input: {
+  ownerId: number;
+  productId?: string;
+  quantity: number;
+}) {
+  if (input.quantity <= 0 || !Number.isInteger(input.quantity)) {
+    throw new Error("Quantity must be greater than 0");
+  }
 
-export async function processNaiveCheckout(input:{userId:number, productId:string, quantity:number}){
+  // 1. Read Arena WITHOUT a lock (intentional TOCTOU vulnerability)
+  const arena = await getOrCreateUserArena(input.ownerId);
 
-    if(input.quantity <= 0){
-        throw new Error("Quantity must be greater than zero");
-    }
+  if (arena.stock < input.quantity) {
+    throw new Error("Insufficient stock (Sold Out)");
+  }
 
-    const product = await prisma.product.findUnique({
-        where:{
-            id:input.productId
-        }
-    })
+  const totalAmount = arena.pricePaisa * input.quantity;
 
-    if(!product || product.quantity < input.quantity){
-        throw new Error("Product not available in sufficient quantity");
-    }
-    
-    const user = await prisma.user.findUnique({
-        where:{
-            id:input.userId
-        }
-    })
+  // 2. Pick a funded virtual buyer WITHOUT a lock
+  const buyer = await prisma.user.findFirst({
+    where: {
+      ownerId: input.ownerId,
+      isVirtual: true,
+      walletBalance: { gte: totalAmount },
+    },
+  });
 
-    const totalAmount = product.price * input.quantity;
+  if (!buyer) {
+    throw new Error("Insufficient funds");
+  }
 
-    if(!user || totalAmount > user.walletBalance){
-        throw new Error("Insufficient funds");
-    }
+  // 3. Independent non-transactional writes (vulnerable to race conditions)
+  const updatedBuyer = await prisma.user.update({
+    where: { id: buyer.id },
+    data: { walletBalance: { decrement: totalAmount } },
+  });
 
-    const updatedUser = await prisma.user.update({
-        where:{
-            id:input.userId
-        },
-        data:{
-            walletBalance:{
-                decrement: totalAmount
-            }
-        }
-    })
+  await prisma.arena.update({
+    where: { id: arena.id },
+    data: { stock: { decrement: input.quantity } },
+  });
 
-    await prisma.product.update({
-        where:{
-            id:input.productId
-        },
-        data:{
-            quantity: {
-                decrement: input.quantity
-            }
-        }
-    })
+  const order = await prisma.order.create({
+    data: {
+      userId: buyer.id,
+      ownerId: input.ownerId,
+      arenaId: arena.id,
+      productId: input.productId ?? "test-product-id",
+      quantity: input.quantity,
+      totalAmount,
+      status: "COMPLETED",
+    },
+  });
 
-    const order = await prisma.order.create({
-        data:{
-            userId:input.userId,
-            productId:input.productId,
-            quantity:input.quantity,
-            totalAmount:totalAmount,
-            status:"COMPLETED"
-        }
-    })
+  await prisma.walletTransaction.create({
+    data: {
+      userId: buyer.id,
+      orderId: order.id,
+      amount: totalAmount,
+      type: "DEBIT",
+      balanceAfter: updatedBuyer.walletBalance,
+    },
+  });
 
-    await prisma.walletTransaction.create({
-        data:{
-            userId:input.userId,
-            orderId:order.id,
-            amount:totalAmount,
-            type:"DEBIT",
-            balanceAfter:updatedUser.walletBalance
-        }
-    })
-    return {success:true, orderId:order.id}
-
+  return { success: true, orderId: order.id };
 }
