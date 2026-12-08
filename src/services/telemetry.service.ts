@@ -1,31 +1,29 @@
 import { prisma } from "../config/db.js";
 import { orderQueue } from "../queues/order.queue.js";
+import { getOrCreateUserArena } from "./arena.service.js";
 
-export async function getSystemTelemetry(){
-
-    const [product, user, totalOrders, queueCounts] = await Promise.all([
-        prisma.product.findUnique({
-        where:{
-            id:"test-product-id",
-        }
+export async function getSystemTelemetry(ownerId: number) {
+  const [arena, totalOrders, walletAgg, queueCounts] = await Promise.all([
+    getOrCreateUserArena(ownerId),
+    prisma.order.count({
+      where: { ownerId },
     }),
-
-        prisma.user.findUnique({
-        where:{
-            id:2099
-        }
+    prisma.user.aggregate({
+      where: { ownerId, isVirtual: true },
+      _sum: { walletBalance: true },
     }),
-        prisma.order.count({
-        where:{
-            productId:"test-product-id"
-        }
-    }),
+    orderQueue.getJobCounts("waiting", "active", "completed", "failed"),
+  ]);
 
-        orderQueue.getJobCounts("waiting","active","completed","failed")
-
-    ]);
-
-    return {stock: product?.quantity ?? 0, walletBalance: user?.walletBalance ?? 0, ordersCreated:totalOrders, queue:queueCounts}
+  return {
+    stock: arena.stock,
+    pricePaisa: arena.pricePaisa,
+    virtualUsers: arena.virtualUsers,
+    status: arena.status,
+    walletBalance: walletAgg._sum.walletBalance ?? 0,
+    ordersCreated: totalOrders,
+    queue: queueCounts,
+  };
 }
 
 export async function resetSystemState(){

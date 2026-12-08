@@ -3,6 +3,7 @@ import { getSystemTelemetry, resetSystemState } from "../services/telemetry.serv
 
 export async function handleTelemetryStream(req:Request,res:Response){
 
+    
     res.setHeader("Content-Type","text/event-stream");
     res.setHeader("Cache-Control","no-cache");
     res.setHeader("Connection","keep-alive");
@@ -10,7 +11,7 @@ export async function handleTelemetryStream(req:Request,res:Response){
 
     const sendStats = async () =>{
         try{
-            const stats = await getSystemTelemetry();
+            const stats = await getSystemTelemetry(req.user!.id);
             res.write(`data: ${JSON.stringify(stats)}\n\n`)
         }catch(error){
             console.error("Telemetry stream error:", error);

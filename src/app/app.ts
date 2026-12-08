@@ -1,6 +1,7 @@
 import  express, { type NextFunction, type Request, type Response } from "express";
 import { requireUser,requireAdmin } from "../middlewares/auth.middleware.js";
 import checkoutRoutes from "../routes/checkout.routes.js";
+import arenaRoutes from "../routes/arena.routes.js";
 import telemetryRoutes  from "../routes/telemetry.routes.js";
 import aiRoutes from "../routes/ai.routes.js"
 import { clerkMiddleware } from "@clerk/express";
@@ -20,6 +21,7 @@ app.use(clerkMiddleware());
 app.use("/api/checkout", requireUser,checkoutRoutes);
 app.use("/api/telemetry",requireUser,telemetryRoutes);
 app.use("/api/ai",requireUser,aiRoutes);
+app.use("/api/arena",requireUser,arenaRoutes);
 
 app.get("/api/auth/me",requireUser,(req:Request,res:Response) =>{
     return res.status(200).json({success:true, user:req.user});

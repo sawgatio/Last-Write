@@ -1,44 +1,57 @@
 import { prisma } from "../config/db.js";
 import { orderQueue } from '../queues/order.queue.js';
+import { getOrCreateUserArena } from "./arena.service.js";
 
+export interface AtomicCheckoutInput {
+  ownerId: number;
+  quantity: number;
+  productId?: string;
+}
 
-export async function processAtomicCheckout(input: { userId: number; productId: string; quantity: number }) {
+export async function processAtomicCheckout(input: AtomicCheckoutInput) {
   if (input.quantity <= 0 || !Number.isInteger(input.quantity)) {
     throw new Error("Quantity must be greater than zero");
   }
 
-  const result =  await prisma.$transaction(
+  await getOrCreateUserArena(input.ownerId);
+
+  const result = await prisma.$transaction(
     async (tx) => {
       // 1. Lock & check Product inventory
-      const products = await tx.$queryRaw<Array<{ id: string; price: number; quantity: number }>>`
-        SELECT id, price, quantity FROM "Product" WHERE id = ${input.productId} FOR UPDATE
-      `;
+      const arenas = await tx.$queryRaw<Array<{ id: number; stock: number; pricePaisa: number }>>`
+  SELECT id, stock, "pricePaisa" FROM "Arena" WHERE "ownerId" = ${input.ownerId} FOR UPDATE
+`;
 
-      const product = products[0];
-      if (!product || product.quantity < input.quantity) {
-        throw new Error("Product not available in sufficient quantity");
+      const arena = arenas[0];
+      if (!arena || arena.stock < input.quantity) {
+        throw new Error("Insufficient stock (Sold Out)");
       }
 
-      const totalAmount = product.price * input.quantity;
+      const totalAmount = arena.pricePaisa * input.quantity;
 
       // 2. Atomic conditional wallet deduction (locks & updates User in a single round-trip)
-      const updatedUsers = await tx.$queryRaw<Array<{ walletBalance: number }>>`
-        UPDATE "User"
-        SET "walletBalance" = "walletBalance" - ${totalAmount}
-        WHERE id = ${input.userId} AND "walletBalance" >= ${totalAmount}
-        RETURNING "walletBalance"
-      `;
+      const updatedUsers = await tx.$queryRaw<Array<{ id: number; walletBalance: number }>>`
+  UPDATE "User"
+  SET "walletBalance" = "walletBalance" - ${totalAmount}
+  WHERE id = (
+    SELECT id FROM "User"
+    WHERE "ownerId" = ${input.ownerId} AND "isVirtual" = true AND "walletBalance" >= ${totalAmount}
+    LIMIT 1
+    FOR UPDATE SKIP LOCKED
+  )
+  RETURNING id, "walletBalance"
+`;
 
-      const updatedUser = updatedUsers[0];
-      if (!updatedUser) {
+      const buyer = updatedUsers[0];
+      if (!buyer) {
         throw new Error("Insufficient balance");
       }
 
       // 3. Decrement Product inventory
-      await tx.product.update({
-        where: { id: input.productId },
+      await tx.arena.update({
+        where: { id: arena.id },
         data: {
-          quantity: {
+          stock: {
             decrement: input.quantity,
           },
         },
@@ -47,8 +60,10 @@ export async function processAtomicCheckout(input: { userId: number; productId: 
       // 4. Create Order receipt
       const order = await tx.order.create({
         data: {
-          userId: input.userId,
-          productId: input.productId,
+          userId: buyer.id,
+          ownerId: input.ownerId,
+          arenaId: arena.id,
+          productId: input.productId ?? "test-product-id",
           quantity: input.quantity,
           totalAmount: totalAmount,
           status: "COMPLETED",
@@ -58,15 +73,15 @@ export async function processAtomicCheckout(input: { userId: number; productId: 
       // 5. Append immutable ledger audit entry
       await tx.walletTransaction.create({
         data: {
-          userId: input.userId,
+          userId: buyer.id,
           orderId: order.id,
           amount: totalAmount,
           type: "DEBIT",
-          balanceAfter: updatedUser.walletBalance,
+          balanceAfter: buyer.walletBalance,
         },
       });
 
-      return { success: true, orderId: order.id , totalAmount};
+      return { success: true, orderId: order.id, buyerId: buyer.id, totalAmount };
     },
     {
       maxWait: 15000,
@@ -74,11 +89,11 @@ export async function processAtomicCheckout(input: { userId: number; productId: 
     }
   );
   await orderQueue.add('order.completed', {
-      orderId: result.orderId,
-      userId: input.userId,
-      productId: input.productId,
-      totalAmount: result.orderId, // or pass totalAmount from service if returned
-    });
+    orderId: result.orderId,
+    userId: result.buyerId,
+    productId: input.productId ?? "test-product-id",
+    totalAmount: result.orderId, // or pass totalAmount from service if returned
+  });
 
-    return { success: true, orderId: result.orderId };
+  return { success: true, orderId: result.orderId };
 }
