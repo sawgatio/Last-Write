@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@clerk/nextjs";
 import { authFetch } from "@/config/api";
+import { LiquidButton } from "@/components/ui/liquid-glass-button";
+import { MessageLoading } from "@/components/ui/message-loading";
 
 interface OrderItem {
   id: number;
@@ -34,51 +36,75 @@ export function MyOrders() {
         const items: OrderItem[] = json.data?.items ?? [];
         setOrders((prev) => (cursor ? [...prev, ...items] : items));
         setNextCursor(json.data?.nextCursor ?? null);
-      } catch (err: any) {
-        setError(err.message || "Failed to load orders");
+      } catch (err: unknown) {
+        const message =
+          err instanceof Error ? err.message : "Failed to load orders";
+        setError(message);
       } finally {
         setLoading(false);
       }
     },
-    [getToken, isLoaded, isSignedIn]
+    [getToken, isLoaded]
   );
 
   useEffect(() => {
-    fetchOrders();
-  }, [fetchOrders]);
+    if (!isLoaded) return;
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (!cancelled) void fetchOrders();
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [fetchOrders, isLoaded, isSignedIn]);
 
   useEffect(() => {
     const onOrdersUpdated = () => {
-      fetchOrders();
+      void fetchOrders();
     };
     window.addEventListener("racecart:orders-updated", onOrdersUpdated);
-    return () => window.removeEventListener("racecart:orders-updated", onOrdersUpdated);
+    return () =>
+      window.removeEventListener("racecart:orders-updated", onOrdersUpdated);
   }, [fetchOrders]);
 
   return (
-    <section className="rounded-2xl border border-[#E5E0D5] bg-[#FDFBF7]/95 p-6 shadow-[0_3px_0_#E6E1D6]">
-      <div className="flex items-center justify-between mb-4">
-        <h2 className="text-base font-semibold text-[#231f1d]">
-          {isSignedIn ? "My Orders" : "Guest Sandbox Orders"}
-        </h2>
-        <button
+    <section className="rounded-2xl border border-[#E5E0D5] bg-[#FDFBF7]/90 backdrop-blur-md p-6 shadow-[0_3px_0_#E6E1D6]">
+      <div className="flex items-center justify-between gap-3 mb-4">
+        <div>
+          <h2 className="text-base font-semibold text-[#231f1d]">
+            {isSignedIn ? "My Orders" : "Guest Sandbox Orders"}
+          </h2>
+          <p className="text-xs text-[#6F6860] mt-0.5">
+            {isSignedIn
+              ? "Scoped receipts generated inside your personal arena."
+              : "Live receipts from your guest stress-test bursts."}
+          </p>
+        </div>
+        <LiquidButton
+          variant="cream"
+          size="sm"
+          loading={loading}
           onClick={() => fetchOrders()}
-          disabled={loading}
-          className="btn-cream rounded-xl px-4 py-1.5 font-mono text-xs font-semibold uppercase tracking-wider cursor-pointer disabled:opacity-50"
         >
-          {loading ? "Loading..." : "Refresh"}
-        </button>
+          Refresh
+        </LiquidButton>
       </div>
 
       {error && (
-        <div className="mb-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700 font-medium">
+        <div className="mb-3 rounded-xl border border-rose-200 bg-rose-50/90 px-3 py-2 text-xs text-rose-700 font-medium">
           ERROR: {error}
         </div>
       )}
 
-      {orders.length === 0 ? (
+      {loading && orders.length === 0 ? (
+        <div className="inline-flex items-center gap-2 rounded-xl border border-[#DFDBD2]/80 bg-white/45 backdrop-blur-md px-3.5 py-2 text-xs text-[#4A443F]">
+          <MessageLoading size={18} className="text-[#2179b5]" />
+          <span>Loading orders...</span>
+        </div>
+      ) : orders.length === 0 ? (
         <p className="text-xs text-[#6F6860]">
-          No orders yet. Fire a Naive or Atomic burst above to inspect transactions.
+          No orders yet. Fire a Naive or Atomic burst above to inspect
+          transactions.
         </p>
       ) : (
         <div className="overflow-x-auto">
@@ -94,8 +120,13 @@ export function MyOrders() {
             </thead>
             <tbody>
               {orders.map((order) => (
-                <tr key={order.id} className="border-b border-[#EFEBE2] last:border-0">
-                  <td className="py-2.5 pr-4 font-bold text-[#231f1d]">#{order.id}</td>
+                <tr
+                  key={order.id}
+                  className="border-b border-[#EFEBE2] last:border-0"
+                >
+                  <td className="py-2.5 pr-4 font-bold text-[#231f1d]">
+                    #{order.id}
+                  </td>
                   <td className="py-2.5 pr-4">{order.quantity}</td>
                   <td className="py-2.5 pr-4">
                     ₹{(order.totalAmount / 100).toFixed(2)}
@@ -122,13 +153,16 @@ export function MyOrders() {
       )}
 
       {nextCursor && (
-        <button
-          onClick={() => fetchOrders(nextCursor)}
-          disabled={loading}
-          className="btn-cream mt-4 rounded-xl px-4 py-1.5 font-mono text-xs font-semibold uppercase tracking-wider cursor-pointer disabled:opacity-50"
-        >
-          {loading ? "Loading..." : "Load More"}
-        </button>
+        <div className="mt-4">
+          <LiquidButton
+            variant="cream"
+            size="sm"
+            loading={loading}
+            onClick={() => fetchOrders(nextCursor)}
+          >
+            Load More
+          </LiquidButton>
+        </div>
       )}
     </section>
   );

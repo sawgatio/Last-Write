@@ -5,6 +5,8 @@ import { getOrCreateGuestId } from "@/config/api";
 
 export interface TelemetryData {
     stock:number,
+    pricePaisa?:number,
+    virtualUsers?:number,
     walletBalance:number,
     ordersCreated:number,
     queue:{waiting:number;

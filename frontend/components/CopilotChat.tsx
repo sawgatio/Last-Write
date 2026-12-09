@@ -1,8 +1,11 @@
 "use client";
+
 import Link from "next/link";
 import { useState } from "react";
 import { useAuth } from "@clerk/nextjs";
 import { authFetch } from "@/config/api";
+import { LiquidButton } from "@/components/ui/liquid-glass-button";
+import { MessageLoading } from "@/components/ui/message-loading";
 
 export interface CopilotResponse {
   reply: string;
@@ -35,57 +38,80 @@ export default function CopilotChat() {
         throw new Error(data.error || "Failed to execute triage");
       }
       setResult(data);
-    } catch (error: any) {
-      console.error("Error:", error);
-      setError(error.message || "Something went wrong");
+    } catch (err: unknown) {
+      console.error("Error:", err);
+      const message =
+        err instanceof Error ? err.message : "Something went wrong";
+      setError(message);
     } finally {
       setLoading(false);
     }
   }
 
   return (
-    <section className="rounded-2xl border border-[#E5E0D5] bg-[#FDFBF7]/95 p-6 shadow-[0_3px_0_#E6E1D6]">
-      <div className="flex items-center justify-between mb-3">
-        <h2 className="text-base font-semibold text-[#231f1d]">
-          AI Triage &amp; Refund Copilot
-        </h2>
+    <section className="rounded-2xl border border-[#E5E0D5] bg-[#FDFBF7]/90 backdrop-blur-md p-6 shadow-[0_3px_0_#E6E1D6]">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <div>
+          <h2 className="text-base font-semibold text-[#231f1d]">
+            AI Triage &amp; Refund Copilot
+          </h2>
+          <p className="text-xs text-[#6F6860] mt-0.5">
+            Inspect recent orders or issue guarded refunds via Gemini + Redis
+            semantic cache.
+          </p>
+        </div>
         {isLoaded && !isSignedIn && (
           <span className="text-xs text-[#6F6860]">
-            <Link href="/sign-in" className="font-semibold text-[#1E7BB8] underline">
+            <Link
+              href="/sign-in"
+              className="font-semibold text-[#1E7BB8] underline"
+            >
               Sign in
             </Link>{" "}
             to run AI Triage
           </span>
         )}
       </div>
-      <form onSubmit={handleAsk} className="flex flex-wrap sm:flex-nowrap gap-3">
+
+      <form
+        onSubmit={handleAsk}
+        className="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-3 items-center"
+      >
         <input
           type="text"
           placeholder='Try: "Check my recent orders" or "Refund order 193"'
           value={prompt}
           disabled={!isLoaded || !isSignedIn}
           onChange={(e) => setPrompt(e.target.value)}
-          className="flex-1 rounded-xl border border-[#DFDBD2] bg-white px-3.5 py-2.5 text-xs text-[#231f1d] focus:border-[#3194d6] focus:outline-none disabled:bg-[#F3EFE6] disabled:text-[#8B8379] disabled:cursor-not-allowed"
+          className="h-10 w-full rounded-xl border border-[#DFDBD2] bg-white px-3.5 text-xs text-[#231f1d] focus:border-[#3194d6] focus:outline-none disabled:bg-[#F3EFE6] disabled:text-[#8B8379] disabled:cursor-not-allowed"
         />
 
-        <button
+        <LiquidButton
           type="submit"
-          disabled={!isLoaded || !isSignedIn || loading}
-          className="btn-blue-primary rounded-xl px-5 py-2.5 font-mono text-xs font-semibold uppercase tracking-wider cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+          variant="primary"
+          loading={loading}
+          disabled={!isLoaded || !isSignedIn}
         >
-          {loading ? "Running..." : "Execute Triage"}
-        </button>
+          Execute Triage
+        </LiquidButton>
       </form>
 
+      {loading && (
+        <div className="mt-4 inline-flex items-center gap-2.5 rounded-2xl border border-[#96d5fc]/60 bg-white/50 backdrop-blur-md px-4 py-2.5 text-xs text-[#1e5a85] shadow-sm">
+          <MessageLoading size={20} className="text-[#2179b5]" />
+          <span>Running triage agent...</span>
+        </div>
+      )}
+
       {error && (
-        <div className="mt-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700 font-medium">
+        <div className="mt-3 rounded-xl border border-rose-200 bg-rose-50/90 px-3 py-2 text-xs text-rose-700 font-medium">
           ERROR: {error}
         </div>
       )}
 
-      {result && (
+      {result && !loading && (
         <div className="mt-4 border-t border-[#ECE7DD] pt-4 text-xs space-y-2.5">
-          <div className="flex gap-2.5 font-mono">
+          <div className="flex flex-wrap gap-2.5 font-mono">
             <span
               className={`rounded-md px-2.5 py-1 font-semibold text-white ${
                 result.cacheHit ? "bg-emerald-600" : "bg-[#255780]"
