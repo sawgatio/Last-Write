@@ -67,6 +67,14 @@ export function MyOrders() {
       window.removeEventListener("racecart:orders-updated", onOrdersUpdated);
   }, [fetchOrders]);
 
+  function handleRefundInAi(orderId: number) {
+    window.dispatchEvent(
+      new CustomEvent("racecart:prefill-copilot", {
+        detail: { prompt: `Refund order ${orderId}` },
+      })
+    );
+  }
+
   return (
     <section className="rounded-2xl border border-[#E5E0D5] bg-[#FDFBF7]/90 backdrop-blur-md p-6 shadow-[0_3px_0_#E6E1D6]">
       <div className="flex items-center justify-between gap-3 mb-4">
@@ -76,7 +84,7 @@ export function MyOrders() {
           </h2>
           <p className="text-xs text-[#6F6860] mt-0.5">
             {isSignedIn
-              ? "Scoped receipts generated inside your personal arena."
+              ? "Preserved order receipts for audit & AI refunds."
               : "Live receipts from your guest stress-test bursts."}
           </p>
         </div>
@@ -115,7 +123,8 @@ export function MyOrders() {
                 <th className="py-2 pr-4">QTY</th>
                 <th className="py-2 pr-4">AMOUNT</th>
                 <th className="py-2 pr-4">STATUS</th>
-                <th className="py-2">CREATED</th>
+                <th className="py-2 pr-4">CREATED</th>
+                {isSignedIn && <th className="py-2 text-right">ACTION</th>}
               </tr>
             </thead>
             <tbody>
@@ -142,9 +151,24 @@ export function MyOrders() {
                       {order.status}
                     </span>
                   </td>
-                  <td className="py-2.5 text-[#6F6860]">
+                  <td className="py-2.5 pr-4 text-[#6F6860]">
                     {new Date(order.createdAt).toLocaleTimeString()}
                   </td>
+                  {isSignedIn && (
+                    <td className="py-2.5 text-right">
+                      {order.status === "COMPLETED" ? (
+                        <LiquidButton
+                          variant="soft"
+                          size="sm"
+                          onClick={() => handleRefundInAi(order.id)}
+                        >
+                          Refund
+                        </LiquidButton>
+                      ) : (
+                        <span className="text-[11px] text-[#8B8379]">—</span>
+                      )}
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>

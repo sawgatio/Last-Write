@@ -1,5 +1,19 @@
 import type { Request, Response } from "express";
 import { getSystemTelemetry, resetSystemState } from "../services/telemetry.service.js";
+import { resetUserArenaToDefault } from "../services/arena.service.js";
+
+export async function handleGetTelemetry(req: Request, res: Response) {
+    try {
+        const stats = await getSystemTelemetry(req.user!.id);
+        return res.status(200).json({ success: true, data: stats });
+    } catch (error) {
+        console.error("Telemetry snapshot error:", error);
+        return res.status(500).json({
+            success: false,
+            error: "Failed to fetch telemetry",
+        });
+    }
+}
 
 export async function handleTelemetryStream(req:Request,res:Response){
 
@@ -28,7 +42,10 @@ export async function handleTelemetryStream(req:Request,res:Response){
 
 export async function handleTelemetryReset(req:Request, res:Response){
     try{
-        const result = await resetSystemState();
+        const [result] = await Promise.all([
+            resetSystemState(),
+            resetUserArenaToDefault(req.user!.id),
+        ]);
         return res.status(200).json(result);
     }catch(error){
         return res.status(500).json({

@@ -42,6 +42,7 @@ export function TelemetryBar({ isConnected }: TelemetryBarProps) {
     setIsResetting(true);
     try {
       await authFetch("/api/telemetry/reset", getToken, { method: "POST" });
+      window.dispatchEvent(new Event("racecart:arena-reset"));
     } catch (error: unknown) {
       console.error("Got an error", error);
     } finally {

@@ -6,14 +6,55 @@ import { useAuth } from "@clerk/nextjs";
 import { authFetch } from "@/config/api";
 import { LiquidButton } from "@/components/ui/liquid-glass-button";
 import { MessageLoading } from "@/components/ui/message-loading";
+import { CommentThread, ThreadReplyCard } from "@/components/ui/comment-reply";
 
 const DEFAULT_STOCK = "5";
 const DEFAULT_PRICE = "100";
 const DEFAULT_VIRTUAL_USERS = "10";
 
+interface BurstItem {
+  index: number;
+  status: number;
+  cacheHeader: string;
+  success: boolean;
+  orderId?: number;
+  error?: string;
+}
+
+interface BurstRun {
+  mode: "NAIVE" | "ATOMIC" | "REPLAY";
+  count: number;
+  timestamp: string;
+  items: BurstItem[];
+}
+
+function BurstLogo({ mode }: { mode: BurstRun["mode"] }) {
+  if (mode === "ATOMIC") {
+    return (
+      <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+        <path d="M12 2L4 6v6c0 5 3.4 9.7 8 11 4.6-1.3 8-6 8-11V6l-8-4z" />
+        <path d="M9 12l2 2 4-4" />
+      </svg>
+    );
+  }
+  if (mode === "REPLAY") {
+    return (
+      <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+        <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+        <path d="M3 3v5h5" />
+      </svg>
+    );
+  }
+  return (
+    <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+      <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" />
+    </svg>
+  );
+}
+
 export function ChaosArena() {
   const { getToken, isLoaded, isSignedIn } = useAuth();
-  const [logs, setLogs] = useState<string[]>([]);
+  const [burstRun, setBurstRun] = useState<BurstRun | null>(null);
   const [activeBurst, setActiveBurst] = useState<
     "NAIVE" | "ATOMIC" | "REPLAY" | null
   >(null);
@@ -61,6 +102,18 @@ export function ChaosArena() {
     };
   }, [getToken, isLoaded, isSignedIn]);
 
+  useEffect(() => {
+    const onArenaReset = () => {
+      setStock(DEFAULT_STOCK);
+      setPrice(DEFAULT_PRICE);
+      setVirtualUsers(DEFAULT_VIRTUAL_USERS);
+      setBurstRun(null);
+      setConfigMsg(null);
+    };
+    window.addEventListener("racecart:arena-reset", onArenaReset);
+    return () => window.removeEventListener("racecart:arena-reset", onArenaReset);
+  }, []);
+
   async function handleApplyConfig(e: React.FormEvent) {
     e.preventDefault();
     if (!canCustomize) {
@@ -79,6 +132,7 @@ export function ChaosArena() {
       setConfigMsg(
         `Applied: ${stock} stock • ₹${price} • ${virtualUsers} bots`
       );
+      window.dispatchEvent(new Event("racecart:telemetry-refresh"));
     } catch (err: unknown) {
       const message =
         err instanceof Error ? err.message : "Failed to update config";
@@ -97,13 +151,8 @@ export function ChaosArena() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to reset arena");
-      setStock(DEFAULT_STOCK);
-      setPrice(DEFAULT_PRICE);
-      setVirtualUsers(DEFAULT_VIRTUAL_USERS);
-      setLogs([]);
-      setConfigMsg(
-        "Reset to defaults: 5 stock • ₹100 • 10 bots (₹1,000 wallet)"
-      );
+      window.dispatchEvent(new Event("racecart:arena-reset"));
+      window.dispatchEvent(new Event("racecart:orders-updated"));
     } catch (err: unknown) {
       const message =
         err instanceof Error ? err.message : "Failed to reset arena";
@@ -115,7 +164,7 @@ export function ChaosArena() {
 
   async function runBurst(mode: "NAIVE" | "ATOMIC" | "REPLAY") {
     setActiveBurst(mode);
-    setLogs([]);
+    setBurstRun(null);
 
     const count =
       mode === "REPLAY" ? 5 : Math.max(1, Number(virtualUsers) || 1);
@@ -124,7 +173,7 @@ export function ChaosArena() {
     const sharedKey = crypto.randomUUID();
 
     try {
-      const requests = Array.from({ length: count }).map(async (_, i) => {
+      const requests = Array.from({ length: count }).map(async (_, i): Promise<BurstItem> => {
         const key = mode === "REPLAY" ? sharedKey : crypto.randomUUID();
         const res = await authFetch(path, getToken, {
           method: "POST",
@@ -137,12 +186,25 @@ export function ChaosArena() {
 
         const data = await res.json();
         const cacheHeader = res.headers.get("x-cache-lookup") ?? "MISS";
-        return `[#${i + 1}] ${mode} -> HTTP ${res.status} (Cache: ${cacheHeader}) | ${JSON.stringify(data)}`;
+        return {
+          index: i + 1,
+          status: res.status,
+          cacheHeader,
+          success: Boolean(res.ok && data?.success),
+          orderId: typeof data?.orderId === "number" ? data.orderId : undefined,
+          error: typeof data?.error === "string" ? data.error : undefined,
+        };
       });
 
-      const results = await Promise.all(requests);
-      setLogs(results);
+      const items = await Promise.all(requests);
+      setBurstRun({
+        mode,
+        count,
+        timestamp: new Date().toLocaleTimeString(),
+        items,
+      });
       window.dispatchEvent(new Event("racecart:orders-updated"));
+      window.dispatchEvent(new Event("racecart:telemetry-refresh"));
     } catch (error: unknown) {
       console.error("Burst error:", error);
     } finally {
@@ -150,7 +212,19 @@ export function ChaosArena() {
     }
   }
 
+  function prefillRefund(orderId: number) {
+    window.dispatchEvent(
+      new CustomEvent("racecart:prefill-copilot", {
+        detail: { prompt: `Refund order ${orderId}` },
+      })
+    );
+  }
+
   const displayUsers = Math.max(1, Number(virtualUsers) || 1);
+  const succeededCount = burstRun?.items.filter((i) => i.success).length ?? 0;
+  const failedCount = burstRun ? burstRun.items.length - succeededCount : 0;
+  const cacheHitCount =
+    burstRun?.items.filter((i) => i.cacheHeader.toUpperCase() === "HIT").length ?? 0;
 
   return (
     <section className="rounded-2xl border border-[#E5E0D5] bg-[#FDFBF7]/90 backdrop-blur-md p-6 shadow-[0_3px_0_#E6E1D6] space-y-5">
@@ -173,7 +247,7 @@ export function ChaosArena() {
           disabled={isRunning}
           onClick={handleResetDefaults}
         >
-          Reset Defaults
+          Reset Arena
         </LiquidButton>
       </div>
 
@@ -279,23 +353,114 @@ export function ChaosArena() {
         </LiquidButton>
       </div>
 
-      {/* Terminal Output */}
-      <div className="relative rounded-xl border border-[#2C2724] bg-[#1C1917] text-emerald-400 p-4 font-mono text-xs space-y-1.5 min-h-[112px] max-h-64 overflow-y-auto">
-        {isRunning ? (
-          <div className="flex items-center gap-2.5 rounded-xl border border-white/15 bg-white/10 backdrop-blur-md px-3.5 py-2 text-sky-200 w-fit">
-            <MessageLoading size={18} className="text-sky-300" />
-            <span>
-              Executing {activeBurst === "REPLAY" ? "5x IDEMPOTENCY REPLAY" : `${displayUsers}x ${activeBurst} BURST`}...
-            </span>
-          </div>
-        ) : logs.length === 0 ? (
-          <p className="text-zinc-400">
-            Click a burst button above to stress-test the backend...
-          </p>
-        ) : (
-          logs.map((log, index) => <div key={index}>{log}</div>)
-        )}
-      </div>
+      {/* Comment-Reply Style Burst Feed (replaces raw black-and-white terminal) */}
+      {isRunning ? (
+        <div className="inline-flex items-center gap-2.5 rounded-2xl border border-[#96d5fc]/70 bg-white/55 backdrop-blur-md px-4 py-3 text-xs text-[#1e5a85] shadow-sm">
+          <MessageLoading size={20} className="text-[#2179b5]" />
+          <span>
+            Dispatching{" "}
+            {activeBurst === "REPLAY"
+              ? "5x Idempotency Replay"
+              : `${displayUsers}x ${activeBurst} Burst`}{" "}
+            concurrent requests...
+          </span>
+        </div>
+      ) : !burstRun ? (
+        <div className="rounded-2xl border border-dashed border-[#DCD7CC] bg-white/50 px-4 py-4 text-xs text-[#6F6860]">
+          Click a burst button above to dispatch concurrent checkout requests and inspect each thread response.
+        </div>
+      ) : (
+        <div className="pt-1">
+          <CommentThread
+            promptLogo={<BurstLogo mode={burstRun.mode} />}
+            promptLabel={`${burstRun.count}x ${burstRun.mode} Burst`}
+            promptText={
+              burstRun.mode === "ATOMIC"
+                ? "Executed row-locked PostgreSQL transaction (SELECT ... FOR UPDATE + SKIP LOCKED) across concurrent buyers."
+                : burstRun.mode === "REPLAY"
+                  ? "Replayed 5 identical requests sharing the same Idempotency-Key against Redis + Atomic Checkout."
+                  : "Fired unlocked read-then-write checkouts simultaneously to expose TOCTOU race conditions."
+            }
+            promptMeta={
+              <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10px]">
+                <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 font-semibold text-emerald-800">
+                  {succeededCount} Succeeded
+                </span>
+                <span className="rounded-full bg-rose-100 px-2.5 py-0.5 font-semibold text-rose-700">
+                  {failedCount} Rejected
+                </span>
+                {cacheHitCount > 0 && (
+                  <span className="rounded-full bg-[#d8f0ff] px-2.5 py-0.5 font-semibold text-[#143f61]">
+                    {cacheHitCount} Cache Hits
+                  </span>
+                )}
+                <span className="text-[#6F6860] ml-1">{burstRun.timestamp}</span>
+              </div>
+            }
+          >
+            <div className="max-h-80 overflow-y-auto space-y-2.5 pr-1">
+              {burstRun.items.map((item) => (
+                <ThreadReplyCard
+                  key={item.index}
+                  logo={<span className="font-mono text-[10px] font-bold">#{item.index}</span>}
+                  authorLabel={`Worker Request #${item.index}`}
+                  accent={item.success ? "emerald" : "rose"}
+                  badges={
+                    <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10px]">
+                      <span
+                        className={`rounded-md px-2 py-0.5 font-semibold ${
+                          item.success
+                            ? "bg-emerald-600 text-white"
+                            : "bg-rose-600 text-white"
+                        }`}
+                      >
+                        HTTP {item.status}
+                      </span>
+                      <span
+                        className={`rounded-md px-2 py-0.5 font-semibold ${
+                          item.cacheHeader.toUpperCase() === "HIT"
+                            ? "bg-[#66c5ff]/40 text-[#0d2a42] border border-[#3194d6]/30"
+                            : "bg-[#EFEBE2] text-[#5A534C]"
+                        }`}
+                      >
+                        CACHE: {item.cacheHeader}
+                      </span>
+                    </div>
+                  }
+                  actions={
+                    item.orderId && canCustomize ? (
+                      <LiquidButton
+                        variant="soft"
+                        size="sm"
+                        onClick={() => prefillRefund(item.orderId!)}
+                      >
+                        Refund Order #{item.orderId}
+                      </LiquidButton>
+                    ) : undefined
+                  }
+                >
+                  {item.success ? (
+                    <p className="font-medium text-emerald-950">
+                      Order{" "}
+                      <span className="rounded-md bg-emerald-200/70 px-1.5 py-0.5 font-mono font-bold">
+                        #{item.orderId}
+                      </span>{" "}
+                      committed to ledger{" "}
+                      {item.cacheHeader.toUpperCase() === "HIT"
+                        ? "(replayed safely from Redis idempotency cache)."
+                        : "(stock & wallet debited atomically)."}
+                    </p>
+                  ) : (
+                    <p className="font-medium text-rose-900">
+                      {item.error || "Checkout rejected"}
+                    </p>
+                  )}
+                </ThreadReplyCard>
+              ))}
+            </div>
+          </CommentThread>
+        </div>
+      )}
     </section>
   );
 }
