@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useAuth, UserButton } from "@clerk/nextjs";
 import { authFetch } from "@/config/api";
@@ -16,7 +17,12 @@ export function TelemetryBar({ data, isConnected }: TelemetryBarProps) {
   const [role, setRole] = useState<string>("USER");
 
   useEffect(() => {
-    if (!isLoaded || !isSignedIn) return;
+    if (!isLoaded) return;
+    if (!isSignedIn) {
+      setRole("GUEST DEMO");
+      return;
+    }
+    setRole("USER");
     authFetch("/api/auth/me", getToken)
       .then((res) => (res.ok ? res.json() : null))
       .then((json) => {
@@ -59,7 +65,7 @@ export function TelemetryBar({ data, isConnected }: TelemetryBarProps) {
       </span>
 
       <div className="flex items-center gap-3">
-        {role === "ADMIN" && (
+        {role === "ADMIN" && isSignedIn && (
           <button
             onClick={handleReset}
             disabled={isResetting}
@@ -68,7 +74,16 @@ export function TelemetryBar({ data, isConnected }: TelemetryBarProps) {
             {isResetting ? "Resetting..." : "Reset Arena"}
           </button>
         )}
-        <UserButton />
+        {isLoaded && isSignedIn ? (
+          <UserButton />
+        ) : (
+          <Link
+            href="/sign-in"
+            className="border border-zinc-900 bg-zinc-900 text-white px-3 py-1 text-xs"
+          >
+            Sign In
+          </Link>
+        )}
       </div>
     </div>
   );

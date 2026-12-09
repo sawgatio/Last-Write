@@ -22,7 +22,7 @@ export function MyOrders() {
 
   const fetchOrders = useCallback(
     async (cursor?: number) => {
-      if (!isLoaded || !isSignedIn) return;
+      if (!isLoaded) return;
       setLoading(true);
       setError(null);
       try {
@@ -47,10 +47,20 @@ export function MyOrders() {
     fetchOrders();
   }, [fetchOrders]);
 
+  useEffect(() => {
+    const onOrdersUpdated = () => {
+      fetchOrders();
+    };
+    window.addEventListener("racecart:orders-updated", onOrdersUpdated);
+    return () => window.removeEventListener("racecart:orders-updated", onOrdersUpdated);
+  }, [fetchOrders]);
+
   return (
     <div className="border border-zinc-900 p-4 mt-6 font-mono">
       <div className="flex items-center justify-between mb-3">
-        <span className="text-xs font-bold">MY ORDERS (SCOPED TO YOUR ARENA)</span>
+        <span className="text-xs font-bold">
+          {isSignedIn ? "MY ORDERS (SCOPED TO YOUR ARENA)" : "MY ORDERS (GUEST SANDBOX)"}
+        </span>
         <button
           onClick={() => fetchOrders()}
           disabled={loading}

@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useState } from "react";
 import { useAuth } from "@clerk/nextjs";
 import { authFetch } from "@/config/api";
@@ -11,7 +12,7 @@ export interface CopilotResponse {
 }
 
 export default function CopilotChat() {
-  const { getToken } = useAuth();
+  const { getToken, isLoaded, isSignedIn } = useAuth();
   const [prompt, setPrompt] = useState<string>("");
   const [loading, setLoading] = useState<boolean>(false);
   const [result, setResult] = useState<CopilotResponse | null>(null);
@@ -20,7 +21,7 @@ export default function CopilotChat() {
   async function handleAsk(e: React.FormEvent) {
     try {
       e.preventDefault();
-      if (!prompt.trim() || loading) return;
+      if (!isSignedIn || !prompt.trim() || loading) return;
       setLoading(true);
       setError(null);
 
@@ -44,22 +45,33 @@ export default function CopilotChat() {
 
   return (
     <div className="border border-zinc-900 p-4 mt-6 font-mono">
-      <div className="text-xs font-bold mb-2">
-        AGENTIC TRIAGE &amp; REFUND COPILOT
+      <div className="flex items-center justify-between mb-2">
+        <span className="text-xs font-bold">
+          AGENTIC TRIAGE &amp; REFUND COPILOT
+        </span>
+        {isLoaded && !isSignedIn && (
+          <span className="text-xs text-zinc-600">
+            <Link href="/sign-in" className="underline font-bold text-zinc-900">
+              Sign in
+            </Link>{" "}
+            to run AI Triage
+          </span>
+        )}
       </div>
       <form onSubmit={handleAsk} className="flex gap-2">
         <input
           type="text"
           placeholder='Try: "Check my recent orders" or "Refund order 193"'
           value={prompt}
+          disabled={!isLoaded || !isSignedIn}
           onChange={(e) => setPrompt(e.target.value)}
-          className="flex-1 border border-zinc-900 bg-white px-3 py-2 text-xs"
+          className="flex-1 border border-zinc-900 bg-white px-3 py-2 text-xs disabled:bg-zinc-100 disabled:text-zinc-500 disabled:cursor-not-allowed"
         />
 
         <button
           type="submit"
-          disabled={loading}
-          className="border border-zinc-900 bg-zinc-900 text-white px-4 py-2 text-xs cursor-pointer disabled:opacity-50"
+          disabled={!isLoaded || !isSignedIn || loading}
+          className="border border-zinc-900 bg-zinc-900 text-white px-4 py-2 text-xs cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
         >
           {loading ? "Running Agent..." : "Execute Triage"}
         </button>

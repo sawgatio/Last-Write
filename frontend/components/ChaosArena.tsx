@@ -1,22 +1,56 @@
 "use client";
-import { useState } from "react";
+import Link from "next/link";
+import { useEffect, useState } from "react";
 import { useAuth } from "@clerk/nextjs";
 import { authFetch } from "@/config/api";
 
+const DEFAULT_STOCK = "10";
+const DEFAULT_PRICE = "100";
+const DEFAULT_VIRTUAL_USERS = "10";
+
 export function ChaosArena() {
-  const { getToken } = useAuth();
+  const { getToken, isLoaded, isSignedIn } = useAuth();
   const [logs, setLogs] = useState<string[]>([]);
   const [isRunning, setIsRunning] = useState<boolean>(false);
 
   // Arena Config Strip state (strings so backspacing & typing never fight you)
-  const [stock, setStock] = useState<string>("10");
-  const [price, setPrice] = useState<string>("100");
-  const [virtualUsers, setVirtualUsers] = useState<string>("10");
+  const [stock, setStock] = useState<string>(DEFAULT_STOCK);
+  const [price, setPrice] = useState<string>(DEFAULT_PRICE);
+  const [virtualUsers, setVirtualUsers] = useState<string>(DEFAULT_VIRTUAL_USERS);
   const [configMsg, setConfigMsg] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState<boolean>(false);
 
+  const canCustomize = Boolean(isLoaded && isSignedIn);
+
+  useEffect(() => {
+    if (!isLoaded) return;
+    if (!isSignedIn) {
+      setStock(DEFAULT_STOCK);
+      setPrice(DEFAULT_PRICE);
+      setVirtualUsers(DEFAULT_VIRTUAL_USERS);
+      setConfigMsg(null);
+      return;
+    }
+
+    authFetch("/api/arena", getToken)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        const arena = json?.data;
+        if (arena) {
+          setStock(String(arena.stock));
+          setPrice(String(arena.pricePaisa / 100));
+          setVirtualUsers(String(arena.virtualUsers));
+        }
+      })
+      .catch(() => {});
+  }, [getToken, isLoaded, isSignedIn]);
+
   async function handleApplyConfig(e: React.FormEvent) {
     e.preventDefault();
+    if (!canCustomize) {
+      setConfigMsg("Sign in to customize stock and arena configuration.");
+      return;
+    }
     setIsSaving(true);
     setConfigMsg(null);
     try {
@@ -65,6 +99,7 @@ export function ChaosArena() {
 
       const results = await Promise.all(requests);
       setLogs(results);
+      window.dispatchEvent(new Event("racecart:orders-updated"));
     } catch (error: any) {
       console.log("Error", error);
     } finally {
@@ -87,9 +122,10 @@ export function ChaosArena() {
             type="text"
             inputMode="numeric"
             value={stock}
+            disabled={!canCustomize}
             onFocus={(e) => e.target.select()}
             onChange={(e) => setStock(e.target.value)}
-            className="w-24 border border-zinc-900 bg-white px-2 py-1"
+            className="w-24 border border-zinc-900 bg-white px-2 py-1 disabled:bg-zinc-100 disabled:text-zinc-500 disabled:cursor-not-allowed"
           />
         </label>
 
@@ -99,9 +135,10 @@ export function ChaosArena() {
             type="text"
             inputMode="decimal"
             value={price}
+            disabled={!canCustomize}
             onFocus={(e) => e.target.select()}
             onChange={(e) => setPrice(e.target.value)}
-            className="w-28 border border-zinc-900 bg-white px-2 py-1"
+            className="w-28 border border-zinc-900 bg-white px-2 py-1 disabled:bg-zinc-100 disabled:text-zinc-500 disabled:cursor-not-allowed"
           />
         </label>
 
@@ -111,19 +148,30 @@ export function ChaosArena() {
             type="text"
             inputMode="numeric"
             value={virtualUsers}
+            disabled={!canCustomize}
             onFocus={(e) => e.target.select()}
             onChange={(e) => setVirtualUsers(e.target.value)}
-            className="w-24 border border-zinc-900 bg-white px-2 py-1"
+            className="w-24 border border-zinc-900 bg-white px-2 py-1 disabled:bg-zinc-100 disabled:text-zinc-500 disabled:cursor-not-allowed"
           />
         </label>
 
         <button
           type="submit"
-          disabled={isSaving || isRunning}
-          className="border border-zinc-900 bg-zinc-900 text-white px-3 py-1.5 cursor-pointer disabled:opacity-50"
+          disabled={!canCustomize || isSaving || isRunning}
+          className="border border-zinc-900 bg-zinc-900 text-white px-3 py-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
         >
           {isSaving ? "Applying..." : "Apply Config"}
         </button>
+
+        {!canCustomize && isLoaded && (
+          <span className="text-xs text-zinc-600">
+            Guest demo uses defaults (10 stock, ₹100, 10 bots).{" "}
+            <Link href="/sign-in" className="underline font-bold text-zinc-900">
+              Sign in
+            </Link>{" "}
+            to customize stock &amp; stress-test config.
+          </span>
+        )}
 
         {configMsg && <span className="text-xs font-bold">{configMsg}</span>}
       </form>

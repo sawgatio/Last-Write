@@ -15,17 +15,25 @@ export class ConflictError extends Error {
 }
 
 export async function getOrCreateUserArena(ownerId: number){
-    const arena = await prisma.arena.upsert({
-    where: { ownerId },
-    update: {},
-    create: {
-      ownerId,
-      stock: 10,
-      pricePaisa: 10_000, 
-      virtualUsers: 10,
-      status: "IDLE",
-    },
-  });
+    let arena;
+    try {
+      arena = await prisma.arena.upsert({
+        where: { ownerId },
+        update: {},
+        create: {
+          ownerId,
+          stock: 10,
+          pricePaisa: 10_000,
+          virtualUsers: 10,
+          status: "IDLE",
+        },
+      });
+    } catch (error: any) {
+      if (error?.code === "P2002") {
+        arena = await prisma.arena.findUnique({ where: { ownerId } });
+      }
+      if (!arena) throw error;
+    }
 
   const botCount = await prisma.user.count({
     where: { ownerId, isVirtual: true },
