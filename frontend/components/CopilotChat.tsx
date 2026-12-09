@@ -290,7 +290,7 @@ export default function CopilotChat() {
                   </div>
                 </div>
                 <span className="rounded-full bg-emerald-600 px-2.5 py-0.5 text-[10px] font-semibold uppercase text-white">
-                  Cancelled &amp; Restocked
+                  Refunded &amp; Restocked
                 </span>
               </div>
             )}
@@ -329,7 +329,8 @@ export default function CopilotChat() {
                             : "border-[#DFDBD2] bg-[#F3EFE6] text-[#8B8379] cursor-default"
                         }`}
                       >
-                        #{o.id} • ₹{(o.totalAmount / 100).toFixed(0)} • {o.status}
+                        #{o.id} • ₹{(o.totalAmount / 100).toFixed(0)} •{" "}
+                        {o.status === "CANCELLED" ? "REFUNDED" : o.status}
                         {o.status === "COMPLETED" ? " (Click to refund)" : ""}
                       </button>
                     ))}

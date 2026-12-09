@@ -145,10 +145,12 @@ export function MyOrders() {
                       className={`rounded-md px-2 py-0.5 text-[11px] font-semibold ${
                         order.status === "COMPLETED"
                           ? "bg-emerald-100 text-emerald-800"
-                          : "bg-rose-100 text-rose-700"
+                          : order.status === "CANCELLED"
+                            ? "bg-sky-100 text-sky-800"
+                            : "bg-rose-100 text-rose-700"
                       }`}
                     >
-                      {order.status}
+                      {order.status === "CANCELLED" ? "REFUNDED" : order.status}
                     </span>
                   </td>
                   <td className="py-2.5 pr-4 text-[#6F6860]">
