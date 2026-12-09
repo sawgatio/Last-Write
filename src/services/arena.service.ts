@@ -14,6 +14,12 @@ export class ConflictError extends Error {
     }
 }
 
+export const DEFAULT_ARENA_CONFIG: ArenaConfigInput = {
+    stock: 5,
+    pricePaisa: 10_000,
+    virtualUsers: 10,
+};
+
 export async function getOrCreateUserArena(ownerId: number){
     let arena;
     try {
@@ -22,9 +28,9 @@ export async function getOrCreateUserArena(ownerId: number){
         update: {},
         create: {
           ownerId,
-          stock: 10,
-          pricePaisa: 10_000,
-          virtualUsers: 10,
+          stock: DEFAULT_ARENA_CONFIG.stock,
+          pricePaisa: DEFAULT_ARENA_CONFIG.pricePaisa,
+          virtualUsers: DEFAULT_ARENA_CONFIG.virtualUsers,
           status: "IDLE",
         },
       });
@@ -46,7 +52,7 @@ export async function getOrCreateUserArena(ownerId: number){
         lastName: `Owner-${ownerId}`,
         isVirtual: true,
         ownerId,
-        walletBalance: arena.pricePaisa * 2,
+        walletBalance: arena.pricePaisa,
       })),
     });
   }
@@ -116,4 +122,38 @@ export async function updateArenaConfig(ownerId:number,input:ArenaConfigInput){
         }
 
     ) 
+}
+
+export async function resetUserArenaToDefault(ownerId: number) {
+    await getOrCreateUserArena(ownerId);
+
+    return prisma.$transaction(async (tx) => {
+        const rows = await tx.$queryRaw<Array<{ id: number; status: string }>>`
+            SELECT id, status FROM "Arena" WHERE "ownerId" = ${ownerId} FOR UPDATE
+        `;
+        const arena = rows[0];
+        if (!arena) {
+            throw new Error("Arena not found");
+        }
+        if (arena.status === "RUNNING") {
+            throw new ConflictError("Cannot reset arena while a burst is running");
+        }
+
+        const updatedArena = await tx.arena.update({
+            where: { id: arena.id },
+            data: {
+                stock: DEFAULT_ARENA_CONFIG.stock,
+                pricePaisa: DEFAULT_ARENA_CONFIG.pricePaisa,
+                virtualUsers: DEFAULT_ARENA_CONFIG.virtualUsers,
+                status: "IDLE",
+            },
+        });
+
+        await tx.user.updateMany({
+            where: { ownerId, isVirtual: true },
+            data: { walletBalance: DEFAULT_ARENA_CONFIG.pricePaisa },
+        });
+
+        return updatedArena;
+    });
 }

@@ -4,6 +4,7 @@ import { parseRupeesToPaisa } from "../utils/money.js";
 import {
   ConflictError,
   getOrCreateUserArena,
+  resetUserArenaToDefault,
   updateArenaConfig,
 } from "../services/arena.service.js";
 
@@ -65,5 +66,20 @@ export async function handleUpdateArenaConfig(req: Request, res: Response) {
     return res
       .status(500)
       .json({ success: false, error: error.message || "Failed to update arena" });
+  }
+}
+
+export async function handleResetArenaDefaults(req: Request, res: Response) {
+  try {
+    const ownerId = req.user!.id;
+    const arena = await resetUserArenaToDefault(ownerId);
+    return res.status(200).json({ success: true, data: arena });
+  } catch (error: any) {
+    if (error instanceof ConflictError) {
+      return res.status(409).json({ success: false, error: error.message });
+    }
+    return res
+      .status(500)
+      .json({ success: false, error: error.message || "Failed to reset arena" });
   }
 }

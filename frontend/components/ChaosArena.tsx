@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useAuth } from "@clerk/nextjs";
 import { authFetch } from "@/config/api";
 
-const DEFAULT_STOCK = "10";
+const DEFAULT_STOCK = "5";
 const DEFAULT_PRICE = "100";
 const DEFAULT_VIRTUAL_USERS = "10";
 
@@ -19,6 +19,7 @@ export function ChaosArena() {
   const [virtualUsers, setVirtualUsers] = useState<string>(DEFAULT_VIRTUAL_USERS);
   const [configMsg, setConfigMsg] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState<boolean>(false);
+  const [isResettingDemo, setIsResettingDemo] = useState<boolean>(false);
 
   const canCustomize = Boolean(isLoaded && isSignedIn);
 
@@ -61,12 +62,33 @@ export function ChaosArena() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to update config");
       setConfigMsg(
-        `Config applied: ${stock} stock | ₹${price} | ${virtualUsers} bots`
+        `Applied: ${stock} stock • ₹${price} • ${virtualUsers} bots`
       );
     } catch (err: any) {
       setConfigMsg(`ERROR: ${err.message}`);
     } finally {
       setIsSaving(false);
+    }
+  }
+
+  async function handleResetDefaults() {
+    setIsResettingDemo(true);
+    setConfigMsg(null);
+    try {
+      const res = await authFetch("/api/arena/reset-demo", getToken, {
+        method: "POST",
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to reset arena");
+      setStock(DEFAULT_STOCK);
+      setPrice(DEFAULT_PRICE);
+      setVirtualUsers(DEFAULT_VIRTUAL_USERS);
+      setLogs([]);
+      setConfigMsg("Reset to defaults: 5 stock • ₹100 • 10 bots (₹1,000 wallet)");
+    } catch (err: any) {
+      setConfigMsg(`ERROR: ${err.message}`);
+    } finally {
+      setIsResettingDemo(false);
     }
   }
 
@@ -110,13 +132,35 @@ export function ChaosArena() {
   const displayUsers = Math.max(1, Number(virtualUsers) || 1);
 
   return (
-    <div className="p-4 border border-zinc-900 font-mono space-y-4">
+    <section className="rounded-2xl border border-[#E5E0D5] bg-[#FDFBF7]/95 p-6 shadow-[0_3px_0_#E6E1D6] space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 className="text-base font-semibold text-[#231f1d]">
+            Stress Test Controls
+          </h2>
+          <p className="text-xs text-[#6F6860]">
+            {canCustomize
+              ? "Customize stock, unit price, and concurrent bots, then run a burst."
+              : "Guest mode uses defaults (5 stock, ₹100 each, 10 buyers = ₹1,000) so bursts show real contention."}
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={handleResetDefaults}
+          disabled={isResettingDemo || isRunning}
+          className="btn-cream rounded-xl px-3.5 py-2 font-mono text-xs font-semibold uppercase tracking-wider cursor-pointer disabled:opacity-50"
+        >
+          {isResettingDemo ? "Resetting..." : "Reset Defaults"}
+        </button>
+      </div>
+
       {/* Arena Config Strip */}
       <form
         onSubmit={handleApplyConfig}
-        className="flex flex-wrap items-end gap-3 border-b border-zinc-300 pb-4 text-xs"
+        className="flex flex-wrap items-end gap-3 border-y border-[#ECE7DD] py-4 text-xs"
       >
-        <label className="flex flex-col gap-1">
+        <label className="flex flex-col gap-1.5 font-mono text-[11px] uppercase tracking-wider text-[#6F6860]">
           <span>Stock</span>
           <input
             type="text"
@@ -125,11 +169,11 @@ export function ChaosArena() {
             disabled={!canCustomize}
             onFocus={(e) => e.target.select()}
             onChange={(e) => setStock(e.target.value)}
-            className="w-24 border border-zinc-900 bg-white px-2 py-1 disabled:bg-zinc-100 disabled:text-zinc-500 disabled:cursor-not-allowed"
+            className="w-24 rounded-xl border border-[#DFDBD2] bg-white px-3 py-2 text-sm font-medium text-[#231f1d] focus:border-[#3194d6] focus:outline-none disabled:bg-[#F3EFE6] disabled:text-[#8B8379] disabled:cursor-not-allowed"
           />
         </label>
 
-        <label className="flex flex-col gap-1">
+        <label className="flex flex-col gap-1.5 font-mono text-[11px] uppercase tracking-wider text-[#6F6860]">
           <span>Price (₹)</span>
           <input
             type="text"
@@ -138,11 +182,11 @@ export function ChaosArena() {
             disabled={!canCustomize}
             onFocus={(e) => e.target.select()}
             onChange={(e) => setPrice(e.target.value)}
-            className="w-28 border border-zinc-900 bg-white px-2 py-1 disabled:bg-zinc-100 disabled:text-zinc-500 disabled:cursor-not-allowed"
+            className="w-28 rounded-xl border border-[#DFDBD2] bg-white px-3 py-2 text-sm font-medium text-[#231f1d] focus:border-[#3194d6] focus:outline-none disabled:bg-[#F3EFE6] disabled:text-[#8B8379] disabled:cursor-not-allowed"
           />
         </label>
 
-        <label className="flex flex-col gap-1">
+        <label className="flex flex-col gap-1.5 font-mono text-[11px] uppercase tracking-wider text-[#6F6860]">
           <span>Virtual Users</span>
           <input
             type="text"
@@ -151,35 +195,38 @@ export function ChaosArena() {
             disabled={!canCustomize}
             onFocus={(e) => e.target.select()}
             onChange={(e) => setVirtualUsers(e.target.value)}
-            className="w-24 border border-zinc-900 bg-white px-2 py-1 disabled:bg-zinc-100 disabled:text-zinc-500 disabled:cursor-not-allowed"
+            className="w-28 rounded-xl border border-[#DFDBD2] bg-white px-3 py-2 text-sm font-medium text-[#231f1d] focus:border-[#3194d6] focus:outline-none disabled:bg-[#F3EFE6] disabled:text-[#8B8379] disabled:cursor-not-allowed"
           />
         </label>
 
         <button
           type="submit"
           disabled={!canCustomize || isSaving || isRunning}
-          className="border border-zinc-900 bg-zinc-900 text-white px-3 py-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+          className="btn-blue-primary rounded-xl px-4 py-2 font-mono text-xs font-semibold uppercase tracking-wider cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
         >
           {isSaving ? "Applying..." : "Apply Config"}
         </button>
 
         {!canCustomize && isLoaded && (
-          <span className="text-xs text-zinc-600">
-            Guest demo uses defaults (10 stock, ₹100, 10 bots).{" "}
-            <Link href="/sign-in" className="underline font-bold text-zinc-900">
+          <span className="text-xs text-[#6F6860] self-center">
+            <Link href="/sign-in" className="font-semibold text-[#1E7BB8] underline">
               Sign in
             </Link>{" "}
-            to customize stock &amp; stress-test config.
+            to add stocks &amp; unlock custom config.
           </span>
         )}
 
-        {configMsg && <span className="text-xs font-bold">{configMsg}</span>}
+        {configMsg && (
+          <span className="text-xs font-medium text-[#1E7BB8] self-center">
+            {configMsg}
+          </span>
+        )}
       </form>
 
-      {/* Chaos Trigger Buttons */}
-      <div className="flex gap-3">
+      {/* 3-Shade Blue Chaos Trigger Buttons */}
+      <div className="flex flex-wrap gap-3">
         <button
-          className="border bg-black text-white px-3 py-1 cursor-pointer disabled:opacity-50"
+          className="btn-blue-deep rounded-xl px-5 py-2.5 font-mono text-xs font-semibold uppercase tracking-wider cursor-pointer disabled:opacity-50"
           onClick={() => runBurst("NAIVE")}
           disabled={isRunning}
         >
@@ -187,7 +234,7 @@ export function ChaosArena() {
         </button>
 
         <button
-          className="border bg-black text-white px-3 py-1 cursor-pointer disabled:opacity-50"
+          className="btn-blue-primary rounded-xl px-5 py-2.5 font-mono text-xs font-semibold uppercase tracking-wider cursor-pointer disabled:opacity-50"
           onClick={() => runBurst("ATOMIC")}
           disabled={isRunning}
         >
@@ -195,7 +242,7 @@ export function ChaosArena() {
         </button>
 
         <button
-          className="border bg-black text-white px-3 py-1 cursor-pointer disabled:opacity-50"
+          className="btn-blue-soft rounded-xl px-5 py-2.5 font-mono text-xs font-semibold uppercase tracking-wider cursor-pointer disabled:opacity-50"
           onClick={() => runBurst("REPLAY")}
           disabled={isRunning}
         >
@@ -203,13 +250,15 @@ export function ChaosArena() {
         </button>
       </div>
 
-      <div className="bg-zinc-900 text-emerald-400 p-4 text-xs space-y-1 max-h-64 overflow-y-auto">
+      <div className="rounded-xl border border-[#2C2724] bg-[#1C1917] text-emerald-400 p-4 font-mono text-xs space-y-1.5 max-h-64 overflow-y-auto">
         {logs.length === 0 ? (
-          <p>Click a burst button above to stress-test the backend...</p>
+          <p className="text-zinc-400">
+            Click a burst button above to stress-test the backend...
+          </p>
         ) : (
           logs.map((log, index) => <div key={index}>{log}</div>)
         )}
       </div>
-    </div>
+    </section>
   );
 }

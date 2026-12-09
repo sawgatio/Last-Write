@@ -43,48 +43,84 @@ export function TelemetryBar({ data, isConnected }: TelemetryBarProps) {
   }
 
   return (
-    <div className="flex items-center justify-between border-b p-4 font-mono">
-      <div className="flex items-center gap-3">
-        <span
-          className={`inline-block h-3 w-3 rounded-full ${
-            isConnected ? "bg-emerald-600" : "bg-red-600"
-          }`}
-        />
-        <span className="border px-2 py-0.5 text-xs font-bold">{role}</span>
-      </div>
+    <nav className="mx-auto max-w-5xl px-4 sm:px-6 pt-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        {/* Brand Pill */}
+        <div className="flex items-center gap-2.5 rounded-xl border border-[#E5E0D5] bg-[#FDFBF7] px-3.5 py-2 shadow-[0_2px_0_#E6E1D6]">
+          <span
+            className={`inline-block h-2.5 w-2.5 rounded-full ${
+              isConnected ? "bg-emerald-500" : "bg-rose-500"
+            }`}
+          />
+          <span className="font-semibold text-sm tracking-tight text-[#231f1d]">
+            Last-Write
+          </span>
+          <span className="rounded-md bg-[#231f1d] px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#FAF8F3]">
+            {role}
+          </span>
+        </div>
 
-      <span className={(data?.stock ?? 0) < 0 ? "text-red-600 font-bold" : ""}>
-        Stock: {data?.stock ?? "--"}
-      </span>
-      <span>
-        Wallet: ₹{data ? (data.walletBalance / 100).toFixed(2) : "--"}
-      </span>
-      <span>Orders: {data?.ordersCreated ?? "--"}</span>
-      <span>
-        Queue OK: {data?.queue.completed ?? 0} | Failed: {data?.queue.failed ?? 0}
-      </span>
+        {/* Center Telemetry Pill */}
+        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-[#E5E0D5] bg-[#FDFBF7]/95 px-4 py-2 font-mono text-xs text-[#4A443F] shadow-[0_2px_0_#E6E1D6]">
+          <span
+            className={
+              (data?.stock ?? 0) < 0 ? "text-rose-600 font-bold" : "font-medium"
+            }
+          >
+            Stock:{" "}
+            <strong className="text-[#231f1d]">{data?.stock ?? "--"}</strong>
+          </span>
+          <span className="text-[#D6D0C4]">•</span>
+          <span>
+            Wallet:{" "}
+            <strong className="text-[#231f1d]">
+              ₹{data ? (data.walletBalance / 100).toFixed(2) : "--"}
+            </strong>
+          </span>
+          <span className="text-[#D6D0C4]">•</span>
+          <span>
+            Orders:{" "}
+            <strong className="text-[#231f1d]">
+              {data?.ordersCreated ?? "--"}
+            </strong>
+          </span>
+          <span className="hidden sm:inline text-[#D6D0C4]">•</span>
+          <span className="hidden sm:inline">
+            Queue:{" "}
+            <strong className="text-[#231f1d]">
+              {data?.queue.completed ?? 0}
+            </strong>{" "}
+            ok /{" "}
+            <strong className="text-[#231f1d]">
+              {data?.queue.failed ?? 0}
+            </strong>{" "}
+            fail
+          </span>
+        </div>
 
-      <div className="flex items-center gap-3">
-        {role === "ADMIN" && isSignedIn && (
-          <button
-            onClick={handleReset}
-            disabled={isResetting}
-            className="border bg-black text-white px-3 py-1 disabled:opacity-50 cursor-pointer"
-          >
-            {isResetting ? "Resetting..." : "Reset Arena"}
-          </button>
-        )}
-        {isLoaded && isSignedIn ? (
-          <UserButton />
-        ) : (
-          <Link
-            href="/sign-in"
-            className="border border-zinc-900 bg-zinc-900 text-white px-3 py-1 text-xs"
-          >
-            Sign In
-          </Link>
-        )}
+        {/* Auth / Admin Actions */}
+        <div className="flex items-center gap-2.5">
+          {role === "ADMIN" && isSignedIn && (
+            <button
+              onClick={handleReset}
+              disabled={isResetting}
+              className="btn-cream rounded-xl px-3.5 py-2 font-mono text-xs font-semibold uppercase tracking-wider cursor-pointer disabled:opacity-50"
+            >
+              {isResetting ? "Resetting..." : "Reset Arena"}
+            </button>
+          )}
+          {isLoaded && isSignedIn ? (
+            <UserButton />
+          ) : (
+            <Link
+              href="/sign-in"
+              className="btn-cream rounded-xl px-4 py-2 font-mono text-xs font-semibold uppercase tracking-wider"
+            >
+              Sign In
+            </Link>
+          )}
+        </div>
       </div>
-    </div>
+    </nav>
   );
 }

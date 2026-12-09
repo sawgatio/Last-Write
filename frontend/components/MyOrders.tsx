@@ -56,60 +56,62 @@ export function MyOrders() {
   }, [fetchOrders]);
 
   return (
-    <div className="border border-zinc-900 p-4 mt-6 font-mono">
-      <div className="flex items-center justify-between mb-3">
-        <span className="text-xs font-bold">
-          {isSignedIn ? "MY ORDERS (SCOPED TO YOUR ARENA)" : "MY ORDERS (GUEST SANDBOX)"}
-        </span>
+    <section className="rounded-2xl border border-[#E5E0D5] bg-[#FDFBF7]/95 p-6 shadow-[0_3px_0_#E6E1D6]">
+      <div className="flex items-center justify-between mb-4">
+        <h2 className="text-base font-semibold text-[#231f1d]">
+          {isSignedIn ? "My Orders" : "Guest Sandbox Orders"}
+        </h2>
         <button
           onClick={() => fetchOrders()}
           disabled={loading}
-          className="border border-zinc-900 bg-zinc-900 text-white px-3 py-1 text-xs cursor-pointer disabled:opacity-50"
+          className="btn-cream rounded-xl px-4 py-1.5 font-mono text-xs font-semibold uppercase tracking-wider cursor-pointer disabled:opacity-50"
         >
           {loading ? "Loading..." : "Refresh"}
         </button>
       </div>
 
       {error && (
-        <div className="mb-2 text-xs text-red-600 font-bold">ERROR: {error}</div>
+        <div className="mb-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700 font-medium">
+          ERROR: {error}
+        </div>
       )}
 
       {orders.length === 0 ? (
-        <p className="text-xs text-zinc-500">
-          No orders yet. Fire an Atomic Burst above, then click Refresh.
+        <p className="text-xs text-[#6F6860]">
+          No orders yet. Fire a Naive or Atomic burst above to inspect transactions.
         </p>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs border-collapse">
+          <table className="w-full text-left font-mono text-xs border-collapse">
             <thead>
-              <tr className="border-b border-zinc-900 text-zinc-600">
-                <th className="py-1.5 pr-4">ORDER ID</th>
-                <th className="py-1.5 pr-4">QTY</th>
-                <th className="py-1.5 pr-4">AMOUNT</th>
-                <th className="py-1.5 pr-4">STATUS</th>
-                <th className="py-1.5">CREATED</th>
+              <tr className="border-b border-[#E5E0D5] text-[#6F6860]">
+                <th className="py-2 pr-4">ORDER ID</th>
+                <th className="py-2 pr-4">QTY</th>
+                <th className="py-2 pr-4">AMOUNT</th>
+                <th className="py-2 pr-4">STATUS</th>
+                <th className="py-2">CREATED</th>
               </tr>
             </thead>
             <tbody>
               {orders.map((order) => (
-                <tr key={order.id} className="border-b border-zinc-200">
-                  <td className="py-1.5 pr-4 font-bold">#{order.id}</td>
-                  <td className="py-1.5 pr-4">{order.quantity}</td>
-                  <td className="py-1.5 pr-4">
+                <tr key={order.id} className="border-b border-[#EFEBE2] last:border-0">
+                  <td className="py-2.5 pr-4 font-bold text-[#231f1d]">#{order.id}</td>
+                  <td className="py-2.5 pr-4">{order.quantity}</td>
+                  <td className="py-2.5 pr-4">
                     ₹{(order.totalAmount / 100).toFixed(2)}
                   </td>
-                  <td className="py-1.5 pr-4">
+                  <td className="py-2.5 pr-4">
                     <span
-                      className={`px-1.5 py-0.5 font-bold ${
+                      className={`rounded-md px-2 py-0.5 text-[11px] font-semibold ${
                         order.status === "COMPLETED"
                           ? "bg-emerald-100 text-emerald-800"
-                          : "bg-red-100 text-red-700"
+                          : "bg-rose-100 text-rose-700"
                       }`}
                     >
                       {order.status}
                     </span>
                   </td>
-                  <td className="py-1.5 text-zinc-500">
+                  <td className="py-2.5 text-[#6F6860]">
                     {new Date(order.createdAt).toLocaleTimeString()}
                   </td>
                 </tr>
@@ -123,11 +125,11 @@ export function MyOrders() {
         <button
           onClick={() => fetchOrders(nextCursor)}
           disabled={loading}
-          className="mt-3 border border-zinc-900 px-3 py-1 text-xs cursor-pointer disabled:opacity-50"
+          className="btn-cream mt-4 rounded-xl px-4 py-1.5 font-mono text-xs font-semibold uppercase tracking-wider cursor-pointer disabled:opacity-50"
         >
           {loading ? "Loading..." : "Load More"}
         </button>
       )}
-    </div>
+    </section>
   );
 }

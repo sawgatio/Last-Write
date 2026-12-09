@@ -44,71 +44,71 @@ export default function CopilotChat() {
   }
 
   return (
-    <div className="border border-zinc-900 p-4 mt-6 font-mono">
-      <div className="flex items-center justify-between mb-2">
-        <span className="text-xs font-bold">
-          AGENTIC TRIAGE &amp; REFUND COPILOT
-        </span>
+    <section className="rounded-2xl border border-[#E5E0D5] bg-[#FDFBF7]/95 p-6 shadow-[0_3px_0_#E6E1D6]">
+      <div className="flex items-center justify-between mb-3">
+        <h2 className="text-base font-semibold text-[#231f1d]">
+          AI Triage &amp; Refund Copilot
+        </h2>
         {isLoaded && !isSignedIn && (
-          <span className="text-xs text-zinc-600">
-            <Link href="/sign-in" className="underline font-bold text-zinc-900">
+          <span className="text-xs text-[#6F6860]">
+            <Link href="/sign-in" className="font-semibold text-[#1E7BB8] underline">
               Sign in
             </Link>{" "}
             to run AI Triage
           </span>
         )}
       </div>
-      <form onSubmit={handleAsk} className="flex gap-2">
+      <form onSubmit={handleAsk} className="flex flex-wrap sm:flex-nowrap gap-3">
         <input
           type="text"
           placeholder='Try: "Check my recent orders" or "Refund order 193"'
           value={prompt}
           disabled={!isLoaded || !isSignedIn}
           onChange={(e) => setPrompt(e.target.value)}
-          className="flex-1 border border-zinc-900 bg-white px-3 py-2 text-xs disabled:bg-zinc-100 disabled:text-zinc-500 disabled:cursor-not-allowed"
+          className="flex-1 rounded-xl border border-[#DFDBD2] bg-white px-3.5 py-2.5 text-xs text-[#231f1d] focus:border-[#3194d6] focus:outline-none disabled:bg-[#F3EFE6] disabled:text-[#8B8379] disabled:cursor-not-allowed"
         />
 
         <button
           type="submit"
           disabled={!isLoaded || !isSignedIn || loading}
-          className="border border-zinc-900 bg-zinc-900 text-white px-4 py-2 text-xs cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+          className="btn-blue-primary rounded-xl px-5 py-2.5 font-mono text-xs font-semibold uppercase tracking-wider cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
         >
-          {loading ? "Running Agent..." : "Execute Triage"}
+          {loading ? "Running..." : "Execute Triage"}
         </button>
       </form>
 
       {error && (
-        <div className="mt-3 text-xs text-red-600 font-bold">
+        <div className="mt-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700 font-medium">
           ERROR: {error}
         </div>
       )}
 
       {result && (
-        <div className="mt-4 border-t border-zinc-300 pt-3 text-xs space-y-2">
-          <div className="flex gap-3">
+        <div className="mt-4 border-t border-[#ECE7DD] pt-4 text-xs space-y-2.5">
+          <div className="flex gap-2.5 font-mono">
             <span
-              className={`px-2 py-0.5 font-bold text-white ${
-                result.cacheHit ? "bg-emerald-600" : "bg-zinc-800"
+              className={`rounded-md px-2.5 py-1 font-semibold text-white ${
+                result.cacheHit ? "bg-emerald-600" : "bg-[#255780]"
               }`}
             >
               {result.cacheHit ? "CACHE: HIT ($0)" : "CACHE: MISS (LLM)"}
             </span>
             <span
-              className={`px-2 py-0.5 font-bold ${
+              className={`rounded-md px-2.5 py-1 font-semibold ${
                 result.toolCalled
-                  ? "bg-amber-400 text-zinc-900"
-                  : "bg-zinc-200 text-zinc-700"
+                  ? "bg-amber-200 text-zinc-900"
+                  : "bg-[#EFEBE2] text-[#4A443F]"
               }`}
             >
               TOOL: {result.toolCalled ?? "NONE"}
             </span>
           </div>
 
-          <pre className="whitespace-pre-wrap bg-zinc-900 text-zinc-100 p-3 text-xs">
+          <pre className="whitespace-pre-wrap rounded-xl border border-[#2C2724] bg-[#1C1917] text-zinc-100 p-4 font-mono text-xs">
             {result.reply}
           </pre>
         </div>
       )}
-    </div>
+    </section>
   );
 }

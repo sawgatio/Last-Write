@@ -93,7 +93,7 @@ model WalletTransaction {
 model Arena {
   id				Int						@id	@default(autoincrement())
   ownerId			Int?					@unique
-  stock				Int						@default(10)
+  stock				Int						@default(5)
   pricePaisa		Int						@default(10000)
   virtualUsers		Int						@default(10)
   status			ArenaStatus				@default(IDLE)
