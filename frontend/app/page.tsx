@@ -24,7 +24,7 @@ export default function HomePage() {
             SSE Stream {isConnected ? "Online" : "Offline"}
           </div>
           <h1 className="text-3xl sm:text-4xl font-semibold tracking-tight text-[#231f1d]">
-            RaceCart Concurrency Arena
+            Last-Write Concurrency Arena
           </h1>
           <p className="text-sm text-[#6F6860] max-w-xl mx-auto">
             Watch race conditions break naive checkouts, then compare with
