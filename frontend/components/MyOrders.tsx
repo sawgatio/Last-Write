@@ -14,7 +14,7 @@ interface OrderItem {
 }
 
 export function MyOrders() {
-  const { getToken } = useAuth();
+  const { getToken, isLoaded, isSignedIn } = useAuth();
   const [orders, setOrders] = useState<OrderItem[]>([]);
   const [nextCursor, setNextCursor] = useState<number | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
@@ -22,6 +22,7 @@ export function MyOrders() {
 
   const fetchOrders = useCallback(
     async (cursor?: number) => {
+      if (!isLoaded || !isSignedIn) return;
       setLoading(true);
       setError(null);
       try {
@@ -39,7 +40,7 @@ export function MyOrders() {
         setLoading(false);
       }
     },
-    [getToken]
+    [getToken, isLoaded, isSignedIn]
   );
 
   useEffect(() => {

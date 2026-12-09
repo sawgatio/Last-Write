@@ -11,18 +11,19 @@ interface TelemetryBarProps {
 }
 
 export function TelemetryBar({ data, isConnected }: TelemetryBarProps) {
-  const { getToken } = useAuth();
+  const { getToken, isLoaded, isSignedIn } = useAuth();
   const [isResetting, setIsResetting] = useState<boolean>(false);
   const [role, setRole] = useState<string>("USER");
 
   useEffect(() => {
+    if (!isLoaded || !isSignedIn) return;
     authFetch("/api/auth/me", getToken)
       .then((res) => (res.ok ? res.json() : null))
       .then((json) => {
         if (json?.user?.role) setRole(json.user.role);
       })
       .catch(() => {});
-  }, [getToken]);
+  }, [getToken, isLoaded, isSignedIn]);
 
   async function handleReset() {
     setIsResetting(true);

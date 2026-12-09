@@ -9,9 +9,14 @@ import orderRoutes from "../routes/order.routes.js";
 import cors from "cors";
 
 
+const allowedOrigins = (process.env.FRONTEND_URL || "http://localhost:3001")
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+
 const app = express();
 app.use(cors({ 
-    origin: process.env.FRONTEND_URL || "http://localhost:3001",
+    origin: allowedOrigins,
     credentials:true,
     exposedHeaders: ["X-Cache-Lookup"] 
 
